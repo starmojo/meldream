@@ -8,18 +8,35 @@
  * 148 .. 179   the keyboard: the keys lit while they sound (with LENGTH 8 S, draining as their tapes run out)
  * 180 .. 239   the plate: the four knobs' names, their values and where they stand */
 
+#ifdef DINGHY_WEB
+#define C_BODY RGB(8, 7, 18)
+#define C_BODY2 RGB(16, 13, 30)
+#define C_INK RGB(222, 216, 236)
+#define C_INK2 RGB(151, 143, 177)
+#define C_ALU C_BODY2
+#define C_KNOB RGB(5, 5, 13)
+#define C_KEY RGB(30, 26, 43)
+#define C_SKIRT RGB(48, 40, 65)
+#define C_OXIDE RGB(62, 44, 75)
+#define C_OXIDE2 RGB(118, 167, 193)
+#define C_FRAME C_BODY
+#define C_LAMP RGB(136, 179, 209)
+#define C_LAMPT RGB(171, 137, 204)
+#else
 #define C_BODY RGB(238, 233, 220)               /* white lacquer */
 #define C_BODY2 RGB(222, 214, 196)              /* its shade */
 #define C_INK RGB(38, 34, 30)                   /* print on the body and the plate */
 #define C_INK2 RGB(100, 92, 82)
 #define C_ALU RGB(186, 188, 190)
 #define C_KNOB RGB(26, 26, 28)
+#define C_KEY C_BODY
 #define C_SKIRT RGB(150, 152, 156)
 #define C_OXIDE RGB(92, 54, 30)                 /* tape at rest */
 #define C_OXIDE2 c_pal[2]                       /* what runs (waves, MIX, levels): COLOUR's, light */
 #define C_FRAME RGB(34, 30, 28)
 #define C_LAMP c_pal[0]                         /* the lamps, what is lit: SETUP > SOUNDS: COLOUR's */
 #define C_LAMPT c_pal[1]                        /* its print on the body (darker: to be read) */
+#endif
 #define C_RED RGB(220, 44, 34)
 #define C_GREEN RGB(70, 170, 90)
 #define STAGE_Y 24
@@ -317,7 +334,11 @@ static void lamp(int32_t *x, int32_t lim, const char *s, uint16_t c, int on)   /
     if (!on || *x - w < lim) return;
     *x -= w;
     rrect(*x, 4, w, 16, 4, c);
+#ifdef DINGHY_WEB
+    tx(*x + 3, 4, &F16, s, C_BODY);
+#else
     tx(*x + 3, 4, &F16, s, RGB(255, 252, 244));
+#endif
     *x -= 3;
 }
 static int32_t battery(void)                    /* at the right end (bat_lvl): its left edge */
@@ -341,7 +362,13 @@ static void draw_header(int sounding)
     uint32_t g = PG_GROUP[page], k;
     int32_t x, xe;
     static uint32_t a, t0;                      /* the reel turns while tapes run */
+#ifdef DINGHY_WEB
+    static int was_sounding;
+    a += (uint32_t)(was_sounding ? 75 : 0) * (fm1_ms - t0) * 0x2000u;
+    was_sounding = sounding;
+#else
     a += (uint32_t)(sounding ? 600 : 0) * (fm1_ms - t0) * 0x2000u;
+#endif
     t0 = fm1_ms;
     cv_begin(240, 24, C_BODY);
     disc(12, 12, 9, C_SKIRT);                   /* the reel */
@@ -723,9 +750,16 @@ static void tape_look(uint32_t h)   /* (the wow sways it slowly, the flutter sha
     }
 }
 
+#ifdef DINGHY_WEB
+#include "../../web/emu/tunnel.h"
+#endif
+
 static int32_t lv_drawn;                        /* the stage as it was drawn: sounding or not */
 static int stage_moves(void)                    /* does the stage need drawing again (~20 fps)? */
 {
+#ifdef DINGHY_WEB
+    if (page == PG_PLAY || page == PG_LAYER) return 1;
+#endif
     if (spr_lv() || lv_drawn) return 1;
     switch (page) {
     case PG_VIB: case PG_TAPE: return 1;   /* (TAPE: the snake's tongue, stopped) */
@@ -751,6 +785,14 @@ static void draw_stage(void)
     static void (*const STAGE[NPG])(void) = {stage_play, stage_layer, stage_tape, stage_wear, stage_vib, stage_echo, stage_verb,
                                              stage_eq, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq};
     cv_begin(240, STAGE_H, C_BODY);
+#ifdef DINGHY_WEB
+    if (page == PG_PLAY || page == PG_LAYER) {
+        stage_tunnel();
+        cv_blit(0, STAGE_Y);
+        lv_drawn = spr_lv();
+        return;
+    }
+#endif
     cv_oy = (STAGE_H - 108) / 2;
     STAGE[page]();
     if ((PG_GROUP[page] == G_LOFI && by_lofi) || (PG_GROUP[page] == G_FX && by_fx)) {   /* this section is out */
@@ -788,7 +830,7 @@ static void draw_tapes(uint32_t base, int force)
     for (k = 0; k < UI_NKEY; k++)               /* the white keys */
         if (!black(base + k)) {
             int32_t x = wx[k], w = (wx[k] + 240 / UI_NWHITE) - x - 1;
-            rrect(x + 1, -4, w, 34, 3, C_BODY);
+            rrect(x + 1, -4, w, 34, 3, C_KEY);
             cv_rect(x + 1, 2, w, 1, C_BODY2);   /* (the felt's shadow) */
             if (lit[k]) rrect(x + 1, 26 - lit[k] * 28 / 24, w, lit[k] * 28 / 24 + 4, 3, C_LAMP);
         }
@@ -801,7 +843,11 @@ static void draw_tapes(uint32_t base, int force)
             cv_rect(x + 2, 14, UI_BW - 4, 2, lit[k] ? C_OXIDE2 : RGB(70, 70, 76));   /* (its front edge, caught by light) */
         }
     cv_rect(0, 0, 240, 2, C_FRAME);             /* the felt */
+#ifdef DINGHY_WEB
+    cv_rect(0, 1, 240, 1, C_BODY2);
+#else
     cv_rect(0, 1, 240, 1, RGB(120, 30, 34));
+#endif
     cv_blit(0, TAPES_Y);
 }
 
@@ -841,6 +887,24 @@ static void draw_plate(void)                    /* the aluminium plate: the knob
                                                  * window in four, each a value and where it stands */
 {
     uint32_t k;
+#ifdef DINGHY_WEB
+    cv_begin(240, 60, C_BODY);
+    for (k = 0; k < 4u; k++) {
+        const ctl_t *c = &CTL[page][k];
+        int32_t cx = 30 + (int32_t)k * 60;
+        int lit = touched == k;
+        char v[16];
+        if (!c->name) continue;
+        if (lit) rrect(cx - 28, 2, 56, 55, 4, C_BODY2);
+        fmt_val(c, PV(c->pid), v);
+        tx_c(cx, 4, &F16, c->name, lit ? C_LAMP : C_INK2);
+        plate_val(cx, 22, v, C_INK);
+        plate_bar(cx, 53, c->pid, c->pid == P_STEP ? (int32_t)seq_cur * 256 / 15 : pos256(c->pid),
+                  C_SKIRT, lit ? C_LAMP : C_LAMPT);
+    }
+    cv_blit(0, PLATE_Y);
+    return;
+#endif
     cv_begin(240, 60, RGB(212, 213, 214));
     cv_rect(0, 0, 240, 1, C_WHITE);
     rrect(2, 20, 236, 38, 4, C_INK);            /* the window */

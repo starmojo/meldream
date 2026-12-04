@@ -18,6 +18,6 @@ $ZIG cc -target wasm32-freestanding -O2 -nostdlib -fno-builtin -Wall -Wno-unused
     -DDINGHY_WEB -DBOARD_SMK37=1 "-DAPP_VER=\"${APP_VER:-web}\"" -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -Ibuild/gen \
     -Wl,--no-entry -Wl,--export-dynamic -Wl,-z,stack-size=1048576 -Wl,--initial-memory=33554432 \
     -o build/emu/mel-smk37.wasm firmware/src/mel.c
-cp web/emu/index.html web/emu/smk37.html web/emu/worklet.js build/emu/
+cp web/emu/index.html web/emu/smk37.html web/emu/worklet.js web/emu/tunnel-theme.css build/emu/
 cp -r web/emu/img build/emu/
 echo "emu: build/emu ($(wc -c < build/emu/mel.wasm | tr -d ' ') B wasm, SMK-37 $(wc -c < build/emu/mel-smk37.wasm | tr -d ' ') B)"

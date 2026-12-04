@@ -2,4 +2,5 @@ build/
 __pycache__/
 .DS_Store
 tapes/
+resources/
 .venv-zig/

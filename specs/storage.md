@@ -28,16 +28,16 @@ the platform clears settings, blob sectors and slot headers when the owner diffe
 records with another magic are ignored and replaced only when Meldream saves to that area.
 The installer must state the reset before installation confirmation. No legacy data migration is provided.
 
-Only settings format 17 with the current parameter count and record size loads. Invalid parameter values
+Only settings format 18 with the current parameter count and record size loads. Invalid parameter values
 use defaults; invalid variants reset to the first variant; invalid pattern notes become empty cells.
-Versions 6-16 are rejected. The Plogue bank replacement resets all previous settings and the pattern;
+Versions 6-17 are rejected. The eight-bank sample replacement resets all previous settings and the pattern;
 old sound indices and per-bank controls are not migrated. Half-speed and the pattern must reset when no valid record loads.
 Subsequent updates retain valid Meldream records.
 
 The performance effect selector reuses parameter slot 35, formerly TUNE, which the
 previous firmware forced to zero on every load. Values 0-3 select REVERSE, TREMOLO,
-STUTTER and GLITCH; invalid values use REVERSE. Format 17 and the 252-byte record
-layout remain unchanged, preserving settings and patterns. A running effect is not saved.
+STUTTER and GLITCH; invalid values use REVERSE. The current format 18 uses a 236-byte record,
+including the eight banks and their per-bank controls. A running effect is not saved.
 
 Browser settings use `meldream-emu-settings` and `meldream-emu-smk37-settings`.
 The browser does not import the previous firmware's keys or delete them. The master level, language and

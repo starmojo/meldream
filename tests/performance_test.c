@@ -86,7 +86,7 @@ int main(void)
 #endif
     set.steps[0][0] = 60; set.half = 1;
     settings_save(&set, sizeof set); app_init();
-    assert(sizeof set == 252 && PV(P_PERF) == 2 && set.steps[0][0] == 60 && set.half == 1 && !f_perf);
+    assert(sizeof set == 236 && PV(P_PERF) == 2 && set.steps[0][0] == 60 && set.half == 1 && !f_perf);
     set.p[P_PERF] = 32767;
     settings_save(&set, sizeof set); app_init();
     assert(PV(P_PERF) == 0);                    /* invalid stored selection falls back to REVERSE */

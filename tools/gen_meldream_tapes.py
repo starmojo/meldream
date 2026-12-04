@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build the local Plogue banks; requires NumPy and SoundFile, no downloads."""
+"""Build the local sample banks; requires NumPy and SoundFile, no downloads."""
 import tempfile
 from pathlib import Path
 
@@ -9,13 +9,12 @@ import soundfile as sf
 import gen_tapes as g
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "resources" / "Plogue"
+SOURCE = ROOT / "resources" / "Samples"
 BUDGET = 460_000
 STEP = 6
 BANKS = {
-    "MkIIFlute": "MKII FLUTE", "CombinedChoir": "COMBINED CHOIR", "Cello": "CELLO",
-    "GC3Brass": "GC3 BRASS", "MkIIBrass": "MKII BRASS", "MkIIViolins": "MKII VIOLINS",
-    "StringSection": "STRING SECTION", "Woodwind2": "WOODWIND 2", "M300A": "M300 A", "M300B": "M300 B",
+    "Flute": "FLUTE", "Choir": "CHOIR", "Cello": "CELLO", "Orchestra": "ORCHESTRA",
+    "Organ": "ORGAN", "Pipe Organ": "PIPE ORGAN", "Strings": "STRINGS", "Vibes": "VIBES",
 }
 
 
@@ -23,8 +22,14 @@ def convert(source, dest):
     for bank in BANKS:
         folder = dest / bank
         folder.mkdir()
-        files = {g.midi_of(p.stem): p for p in (source / bank).glob("*.flac")
-                 if g.midi_of(p.stem) is not None}
+        files = {}
+        for path in sorted((source / bank).iterdir()):
+            note = g.midi_of(path.stem)
+            if path.suffix.lower() not in (".flac", ".wav") or note is None:
+                continue
+            if note in files:
+                raise ValueError(f"{bank}: duplicate note {path.stem}")
+            files[note] = path
         if set(files) != set(range(43, 78)):
             raise ValueError(f"{bank}: expected every note G2..F5 (A#, not Bb)")
         for note, path in sorted(files.items()):
@@ -37,6 +42,7 @@ def convert(source, dest):
 
 
 def build(source=SOURCE):
+    g.TARGET_RMS = 0.12  # Keep the Vibes transients below full scale at the common bank loudness.
     # Each new bank uses the same tape processing, without inherited bank exceptions.
     for options in (g.DECAYS, g.STEP, g.FIXED_LEN, g.SHIFT, g.PLAY, g.OCTAVE):
         options.clear()

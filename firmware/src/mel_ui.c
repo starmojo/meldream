@@ -270,7 +270,7 @@ static void spr_sound(uint32_t sound, int32_t cx, int32_t cy, int32_t sc, uint32
     if (family == 0u) spr_flute(cx, cy, sc, t, lv);
     else if (family == 1u) spr_choir(cx, cy, sc, t, lv);
     else if (family == 2u) spr_cello(cx, cy, sc, t, lv);
-    else if (family == 4u) spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
+    else if (family == 6u) spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
     else spr_pix(&SPR_TAPE, lv ? 2u + t / 400u % 6u : 0u, cx, cy, sc, 0);
 }
 

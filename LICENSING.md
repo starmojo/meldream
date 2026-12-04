@@ -25,13 +25,13 @@ complete source under the same licence too.
 | Terminus font 8x16 (ter-u16n), rendered into `firmware/gen/felucca_font.h` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
 | Terminus Bold 16, 20 and 24 px (Debian's console fonts), rendered into `firmware/gen/mel_fonts.h` by `tools/gen_mel_fonts.py` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
-| Meldream's current sample banks: user-supplied FLAC files in `resources/Plogue/`, packed by `tools/gen_meldream_tapes.py` | No licence or redistribution grant was supplied with these files; the code licence does not grant rights to the recordings | Local `resources/Plogue/`; directory mapping in [sample banks](specs/instruments.md) |
+| Meldream's current sample banks: user-supplied FLAC and WAV files in `resources/Samples/`, packed by `tools/gen_meldream_tapes.py` | No licence or redistribution grant was supplied with these files; the code licence does not grant rights to the recordings | Local `resources/Samples/`; directory mapping in [sample banks](specs/instruments.md) |
 | MEL's reverbs (`firmware/src/mel_fx.c`, REVERB's TYPE): HALL, ported from Felucca's HALL (`firmware/src/fx.c`: its lines, diffusers, Paley matrix, drift and gains); PLATE, Jon Dattorro's plate ("Effect Design, Part 1", JAES 1997) after FoMni's (`firmware/src/dsp/omni.c`), in integers at 22.05 kHz | GPL-3.0 | Leo Kuroshita (Hügelton Instruments), [Felucca](https://github.com/hugelton/Felucca); Charles Vestal, [FoMni](https://github.com/charlesvestal/fm1-fomni) |
 | How the piano is made and played: SLOOP's `tools/gen_samples.py` ("piano"), `sampleio.py` and `firmware/src/eng_sample.c` with its LOFI KEYS preset, ported to `tools/gen_tapes.py` (`sloop_piano`) and `firmware/src/mel.c` (a kind 1 zone) | GPL-3.0 | Leo Kuroshita (Hügelton Instruments) and isod89, [SLOOP](https://github.com/isod89/sloop-fm1) |
 
 ## Meldream additions
 
-The current firmware and emulator contain only the ten user-supplied Plogue banks described
+The current firmware and emulator contain only the eight user-supplied sample banks described
 in [sample banks](specs/instruments.md). Their filenames and directory label identify the local
 source, not a verified author or licence. No licence document accompanied the supplied files.
 Confirm permission before distributing their originals or a firmware containing their audio.

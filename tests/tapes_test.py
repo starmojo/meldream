@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Local FLAC validation, compact bank layout and reproducible generation."""
+"""Local FLAC/WAV validation, compact bank layout and reproducible generation."""
 import sys
 import tempfile
 import unittest
@@ -17,8 +17,9 @@ import gen_meldream_tapes as m
 class TapesTest(unittest.TestCase):
     def test_local_banks_and_checked_in_header(self):
         out, per = m.build()
-        self.assertEqual(len(out["sets"]), 10)
-        self.assertEqual(len(out["zones"]), 60)
+        self.assertEqual(list(m.BANKS), ["Flute", "Choir", "Cello", "Orchestra", "Organ", "Pipe Organ", "Strings", "Vibes"])
+        self.assertEqual(len(out["sets"]), 8)
+        self.assertEqual(len(out["zones"]), 48)
         self.assertLessEqual(len(out["data"]) + 4 * len(out["ck"]), m.BUDGET)
         for i, (name, start, count, struck) in enumerate(out["sets"]):
             self.assertEqual(name, list(m.BANKS.values())[i])
@@ -59,6 +60,12 @@ class TapesTest(unittest.TestCase):
             dest.mkdir()
             m.convert(source, dest)
             self.assertEqual(len(list((dest / "Test").glob("*.wav"))), 35)
+            sf.write(bank / "G2.wav", tone, 44100, subtype="PCM_16")
+            with self.assertRaisesRegex(ValueError, "duplicate note"):
+                convert()
+            (bank / "G2.flac").unlink()
+            convert()  # A bank may mix WAV and FLAC notes.
+            (bank / "G2.wav").unlink()
             for audio, rate, message in ((tone, 22050, "expected mono"),
                                           (np.column_stack((tone, tone)), 44100, "expected mono"),
                                           (np.zeros(4410), 44100, "silent audio")):

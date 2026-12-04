@@ -24,7 +24,7 @@
  *   ARP    ARP     on / off and its page: MODE, RATE, OCTAVES, GATE
  *   SEQ    SEQ     16 steps of up to 4 notes: LENGTH, GATE, STEP, SWING; PLAY start / stop, REC record
  *                  (step recording: SEL is a rest); REC held 1 s clears the pattern
- *   PRESETS the instrument: FLUTE, CHOIR, CELLO, BRASS, STRINGS, WOODWIND, M300 (stops at either end; HOME goes
+ *   PRESETS the instrument: FLUTE, CHOIR, CELLO, ORCHESTRA, ORGAN, PIPE ORGAN, STRINGS, VIBES (stops at either end; HOME goes
  *          round)   ALGORITHM the instrument variant; SELECT the tempo, anywhere
  *   ENV    HOLD    the notes stay after you let go; the next chord replaces them
  *          held    ENV held 0.6 s: HALF SPEED on / off (as the M4000D's switch): the motor at half speed, the tapes an
@@ -34,7 +34,7 @@
  *   SMK-37 (BOARD_SMK37, SMK37.md): the 37 keys with velocity, the pads, faders, wheels and pedal on top: mel_smk.h
  *
  * The sound: mel_fx.c (the tape, then EQ, VIBRATO, ECHO, REVERB). The screen: mel_ui.c. ARP and SEQ:
- * mel_seq.c. The tapes: firmware/gen/mel_tapes.h (tools/gen_meldream_tapes.py): local Plogue banks,
+ * mel_seq.c. The tapes: firmware/gen/mel_tapes.h (tools/gen_meldream_tapes.py): local sample banks,
  * block ADPCM at 11025 Hz, roots every six semitones, looped to fit the sample budget.
  * Integers only (no FPU, no libgcc): docs/RULES.md. */
 #define APP_NAME "MELDREAM"
@@ -641,7 +641,7 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 5, 0, 1},
 };
 
-#define SET_VER 17u                             /* Plogue banks; previous sound identities are incompatible */
+#define SET_VER 18u                             /* Updated sample banks; previous sound identities are incompatible */
 #define NPLAY 4u                                /* PLAY's TONE PITCH ATTACK RELEASE: each sound its own */
 typedef struct {
     uint8_t ver, np, half, rsv;                 /* half: HALF SPEED */

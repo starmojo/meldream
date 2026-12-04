@@ -149,12 +149,12 @@ static void smk_pads(void)
         }
         if (!vel || fm1_ms - smk_pad_t[p] < 180u) continue;   /* (a press counts once; let go does nothing) */
         smk_pad_t[p] = fm1_ms;
-        if (col < MEL_NSETS && p < 8u) {        /* SOUND A..F */
+        if (col < NINSTRUMENTS && p < 8u) {        /* SOUND A..F */
             if (sound_family((uint32_t)PV(P_SOUND)) != col) {
                 smk_undo_note(P_SOUND, PV(P_SOUND));
                 to_instrument(col);
             }
-        } else if (col < MEL_NSETS) {           /* the LAYER's sound A..F; the one it is: off */
+        } else if (col < NINSTRUMENTS) {           /* the LAYER's sound A..F; the one it is: off */
             uint32_t bank = INST_FIRST[col] + set.variant[col];
             uint32_t ly = (uint32_t)PV(P_BSND) == bank + 1u ? 0u : bank + 1u;
             char s[24];
@@ -248,7 +248,7 @@ static void smk_leds(void)
     if (fm1_ms - t < 30u) return;               /* (~1 ms a send: 30 a second is enough) */
     t = fm1_ms;
     for (p = 0; p < 6u; p++) {
-        smk_rgb(p, SMK_COL[p], p == snd && p < MEL_NSETS && smk_solo != 2u ? lv : 0u);
+        smk_rgb(p, SMK_COL[p], p == snd && p < NINSTRUMENTS && smk_solo != 2u ? lv : 0u);
         smk_rgb(8u + p, SMK_COL[p], ly && sound_family(ly - 1u) == p && smk_solo != 1u ? lv : 0u);
     }
     smk_rgb(SP_SOLO_A, WHITE, smk_solo == 1u ? 256u : 0u);

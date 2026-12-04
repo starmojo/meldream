@@ -1,4 +1,4 @@
-# All ten Plogue banks; C4, including sample loops.
+# All eight local sample banks; C4, including sample loops.
 100 keys 128
 500 shot
 1900 keys 0
@@ -14,7 +14,7 @@
 7000 keys 128
 7400 shot
 8800 keys 0
-9200 enc 1 1
+9200 enc 6 1
 9300 keys 128
 9700 shot
 11100 keys 0
@@ -22,7 +22,7 @@
 11600 keys 128
 12000 shot
 13400 keys 0
-13800 enc 1 1
+13800 enc 6 1
 13900 keys 128
 14300 shot
 15700 keys 0
@@ -30,12 +30,4 @@
 16200 keys 128
 16600 shot
 18000 keys 0
-18400 enc 6 1
-18500 keys 128
-18900 shot
-20300 keys 0
-20700 enc 1 1
-20800 keys 128
-21200 shot
-22600 keys 0
-23000 end
+18400 end

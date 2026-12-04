@@ -9,11 +9,10 @@ This is a development version. A successful emulator test does not certify a har
 
 ## Instruments and controls
 
-- **PRESETS**: FLUTE, CHOIR, CELLO, BRASS, STRINGS, WOODWIND, M300.
-- **ALGORITHM**: the selected instrument's variant: BRASS has GC3/MKII,
-  STRINGS has MKII VIOLINS/SECTION, and M300 has A/B.
+- **PRESETS**: FLUTE, CHOIR, CELLO, ORCHESTRA, ORGAN, PIPE ORGAN, STRINGS, VIBES.
+- **ALGORITHM**: instrument variant; each current instrument has one bank.
 - **SELECT**: tempo, 40-240 BPM, on any page.
-- **HOME** on PLAY: cycle through instruments. The selected variant of each instrument is remembered.
+- **HOME** on PLAY: cycle through all eight instruments.
 - **SEL / LAYER**: add a second instrument, with MIX, OCTAVE and DETUNE controls.
 - **EDIT**: cycle through TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH)
   and EQ (SPEAKER). On EQ, hold for 0.6 seconds to switch to FLAT; hold again within five seconds to restore it.
@@ -30,12 +29,12 @@ This is a development version. A successful emulator test does not certify a har
   Active indicators keep their brightness. SMK-37 uses RGB pads instead of key lights;
   SYSTEM also includes bank and arrow buttons. Lighting saves automatically and defaults to off.
 - On SMK-37, K2 controls tempo and K3 selects the variant. The first six top pads select the first six
-  instrument families; HOME (PATCH) also reaches M300. Bottom pads select a layer with its remembered variant.
+  instrument families; HOME (PATCH) also reaches STRINGS and VIBES. Bottom pads select a layer with its remembered variant.
   See [SMK-37 controls](SMK37.md).
 
-The ten banks come exclusively from the user-supplied FLAC files in `resources/Plogue/`.
+The eight banks come exclusively from the user-supplied FLAC and WAV files in `resources/Samples/`.
 The device and emulator share the same compact recordings: six roots per bank at 11025 Hz,
-block ADPCM, with crossfaded loops. Samples and checkpoints occupy 453600 bytes.
+block ADPCM, with crossfaded loops. Samples and checkpoints occupy 456960 of the budgeted 460000 bytes.
 This preserves the recorded pitches but limits bandwidth, duration and realism.
 See [sample banks](specs/instruments.md) for the mapping and regeneration process,
 and [LICENSING.md](LICENSING.md) for source and redistribution conditions.
@@ -45,7 +44,7 @@ The JieLi build must check the final image and memory limits.
 
 Meldream uses its own package and storage identities. **The first installation over a previous firmware,
 including earlier Meldream development builds, starts with default settings and an empty pattern.**
-The Plogue bank update also resets earlier Meldream settings and the pattern; the sound identities changed.
+The sample bank update also resets earlier Meldream settings and the pattern; the sound identities changed.
 Previous settings are not migrated. Subsequent updates retain valid settings in the new format.
 See [storage and package compatibility](specs/storage.md) for identifiers and reset behavior.
 
@@ -83,13 +82,13 @@ Serve the files over HTTP; do not open the HTML directly. This server is only re
 
 PLAY and LAYER show the emulator-only Tunnels preview; device graphics retain the instrument artwork.
 Each instrument has its own portal shape: FLUTE round arches, CHOIR pointed vaults, CELLO ovals,
-BRASS twisted rounded squares, STRINGS diamonds, WOODWIND rings and M300 hexagons.
+ORCHESTRA twisted rounded squares, ORGAN diamonds, PIPE ORGAN rings, STRINGS hexagons and VIBES open rings.
 Shape and muted colors transition between instruments; MIX blends both layers' geometry and palette.
 
 Travel follows sounding pitch: C4 at OCTAVE 0 passes two portals per second; each octave doubles speed
 up to C6. Chords use the voice-level-weighted average pitch. Motion slows smoothly in silence.
-Seven index marks and the selected name appear on the left. The variant appears below:
-the recorded bank or variant. Two marks indicate the selection for BRASS, STRINGS and M300.
+Eight index marks and the selected name appear on the left. The variant appears below:
+the recorded bank or variant. Each current instrument has one bank, so no variant markers are shown.
 LAYER keeps the second instrument's name at the upper right.
 
 The header reel rotates while notes sound and stops in silence. LENGTH > 8 SECONDS adds a thin remaining-tape
@@ -127,6 +126,8 @@ These checks use simulated devices or temporary directories, not a connected key
 
 Normal builds use the checked-in `firmware/gen/mel_tapes.h` and download no audio.
 To regenerate samples, install NumPy and SoundFile and use the local resources:
+Source recordings in `resources/` are local and excluded from Git; supply the banks listed in
+[sample banks](specs/instruments.md) before regenerating. Normal builds use the checked-in header.
 
 ```sh
 python -m pip install numpy soundfile
@@ -134,7 +135,7 @@ python tools/gen_meldream_tapes.py
 python tests/tapes_test.py
 ```
 
-No network access or original WAV downloads are required. The FLAC sources stay unchanged;
+No network access or audio downloads are required. The FLAC and WAV sources stay unchanged;
 intermediate WAV files live in a temporary directory. The old download scripts are not part of this pipeline.
 
 ## Project map

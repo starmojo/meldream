@@ -27,10 +27,10 @@ int main(void)
     }
 #endif
     app_init();
-    assert(MEL_NSETS == 10u);
+    assert(MEL_NSETS == 8u);
     {
         uint64_t settings, system, keys;
-        assert(sizeof set == 252u && PV(P_BRIGHT) == 0);
+        assert(sizeof set == 236u && PV(P_BRIGHT) == 0);
         go_group(G_SETUP); go_group(G_SETUP); go_group(G_SETUP);
         assert(page == PG_LIGHTS);
         rotate(ENC_KNOB1, 50);
@@ -78,21 +78,21 @@ int main(void)
     to_instrument(3);
 #if !BOARD_SMK37
     rotate(ENC_PRESETS, 1);
-    assert(PV(P_SOUND) == 6);                  /* skip the other brass variant */
+    assert(PV(P_SOUND) == 4);                  /* next instrument */
     rotate(ENC_PRESETS, -1);
-    assert(PV(P_SOUND) == 4);                  /* remember MkII brass */
+    assert(PV(P_SOUND) == 3);                  /* previous instrument */
     rotate(ENC_PRESETS, 100);
-    assert(PV(P_SOUND) == 9);
+    assert(PV(P_SOUND) == 7);
     rotate(ENC_PRESETS, -100);
     assert(PV(P_SOUND) == 0);
 #else
     to_instrument(2);
     host_qput(0, 3 << 8 | 100);
     smk_pads();
-    assert(PV(P_SOUND) == 4);
+    assert(PV(P_SOUND) == 3);
     host_qput(0, 11 << 8 | 100);
     smk_pads();
-    assert(PV(P_BSND) == 5);                   /* layer recalls the same brass variant */
+    assert(PV(P_BSND) == 4);                   /* layer selects the same orchestra bank */
     smk_leds();
     assert(padled_rgb[3] != 0 && padled_rgb[11] != 0);
     fm1_ms += 200u;
@@ -113,7 +113,7 @@ int main(void)
     settings_save(&set, sizeof set);
     memset(&set, 0, sizeof set);
     app_init();
-    assert(PV(P_SOUND) == 4 && PV(P_TONE) == 45 && set.variant[3] == 1);
+    assert(PV(P_SOUND) == 3 && PV(P_TONE) == 45 && set.variant[3] == 0);
     set.variant[3] = 255;
     set.p[P_SOUND] = 0;
     settings_save(&set, sizeof set);

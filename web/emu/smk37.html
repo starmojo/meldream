@@ -41,6 +41,8 @@ h1 { margin: 0; font-size: 2.4rem; line-height: 1.1; letter-spacing: .02em; }
 .face { transition: fill .05s; }
 .lit .face.btn { fill: #109488; }
 .lit text.cap { fill: #effffd; }
+.backlit .face.btn { fill: var(--backlight); }
+.lit.backlit .face.btn { fill: #109488; }
 .down .face { stroke: #5fd0c3; stroke-width: 3; }
 .down .face.white { fill: #c9ece8; }
 .down .face.black { fill: #2a6f68; }
@@ -392,11 +394,17 @@ function drawScreen(fb) {
   }
   sctx.putImageData(img, 0, 0);
 }
-function drawLeds([lo]) { for (const b of Object.values(buttons)) b.g.classList.toggle("lit", !!((lo >>> b.id) & 1)); }
+function drawLeds([lo, hi, bgLo, bgHi, level]) {
+  for (const b of Object.values(buttons)) {
+    b.g.classList.toggle("lit", !!((lo >>> b.id) & 1));
+    b.g.classList.toggle("backlit", level > 0 && !!((bgLo >>> b.id) & 1));
+    b.g.style.setProperty("--backlight", `color-mix(in srgb, #109488 ${level * 45}%, #303034)`);
+  }
+}
 function drawPads(rgb) {
   rgb.forEach((c, i) => {
     const r = (c >>> 16) & 255, g = (c >>> 8) & 255, b = c & 255;
-    pads[i].face.setAttribute("fill", c ? `rgb(${Math.max(r, 42)},${Math.max(g, 42)},${Math.max(b, 45)})` : "#2a2a2d");
+    pads[i].face.setAttribute("fill", `rgb(${42 + r * 213 / 255},${42 + g * 213 / 255},${45 + b * 210 / 255})`);
   });
 }
 

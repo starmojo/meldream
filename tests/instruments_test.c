@@ -21,6 +21,40 @@ int main(void)
     app_init();
     assert(MEL_NSETS == 11u);
     {
+        uint64_t settings, system, keys;
+        assert(sizeof set == 262u && PV(P_BRIGHT) == 0);
+        go_group(G_SETUP); go_group(G_SETUP); go_group(G_SETUP);
+        assert(page == PG_LIGHTS);
+        rotate(ENC_KNOB1, 50);
+        assert(PV(P_BRIGHT) == 50 && host_backlight_ns == 2000u);
+        set.p[P_LIGHTS] = LIGHT_SETUP; lights_apply(); settings = host_backlight;
+        assert(settings & (1ull << BTN_FX));
+        assert(!(settings & (1ull << BTN_PLAY)));
+        set.p[P_LIGHTS] = LIGHT_SYSTEM; lights_apply(); system = host_backlight;
+        assert(system & (1ull << BTN_PLAY));
+        assert(!(system & settings));
+        set.p[P_LIGHTS] = LIGHT_KEYS; lights_apply(); keys = host_backlight;
+#if BOARD_SMK37
+        assert(keys == 0);                     /* the SMK's keys have no LEDs; pads provide the background */
+        fm1_ms += 40u; smk_leds();
+        assert(padled_rgb[0] && padled_rgb[1]);
+#else
+        assert(keys == ((1ull << 27) - 1u) << 14);
+#endif
+        set.p[P_LIGHTS] = LIGHT_ALL; lights_apply();
+        assert(host_backlight == (settings | system | keys));
+        fm1_led_key(BTN_PLAY, 1);
+        set.p[P_BRIGHT] = 0; lights_apply();
+        assert(host_backlight_ns == 0 && (host_leds & (1ull << BTN_PLAY)));
+        set.p[P_BRIGHT] = 65; set.p[P_LIGHTS] = LIGHT_SYSTEM;
+        settings_save(&set, sizeof set); app_init();
+        assert(PV(P_BRIGHT) == 65 && PV(P_LIGHTS) == LIGHT_SYSTEM && host_backlight_ns == 2600u);
+        set.p[P_BRIGHT] = 101; set.p[P_LIGHTS] = 4;
+        settings_save(&set, sizeof set); app_init();
+        assert(PV(P_BRIGHT) == 0 && PV(P_LIGHTS) == LIGHT_ALL);
+        page = PG_PLAY;
+    }
+    {
         uint8_t idle[88u * 80u], playing[88u * 80u];
         assert(SPR_ORGAN.w == 88u && SPR_ORGAN.h == 80u && SPR_ORGAN.nframes == 4u);
         spr_unpack(&SPR_ORGAN, 0, idle);
@@ -107,6 +141,15 @@ int main(void)
         memset(&set, 0, sizeof set);
         app_init();
         assert(PV(P_SOUND) == 5 && PV(P_BSND) == 5 && PV(P_TONE) == 77);
+    }
+    {
+        mel_set10_t old = {0};
+        old.ver = 10; old.np = NP - 1u;
+        for (i = 0; i < NP - 1u; i++) old.p[i] = PINFO[i][2];
+        old.p[P_BRIGHT] = 70; old.p[P_LIGHTS] = 3; // old EQ frequency and high gain
+        old.steps[0][0] = 64;
+        settings_save(&old, sizeof old); app_init();
+        assert(PV(P_BRIGHT) == 0 && PV(P_LIGHTS) == LIGHT_ALL && set.steps[0][0] == 64);
     }
     page = PG_PLAY;
     to_instrument(0);

@@ -19,6 +19,7 @@
  *                  as on the M400), SCREEN (the old-tape look / clean), COLOUR; the SMK-37: VELOCITY (how much
  *                  how hard you play changes the level; 0: none)
  *          SOUNDS  GLO again: PLAY OWN (each sound its own PLAY) / SHARED (one for all); every sound's PLAY, a table
+ *          LIGHTS  GLO again: BRIGHT (background 0..100%), AREA (ALL, SETTINGS, KEYS, SYSTEM); active lights stay bright
  *   ARP    ARP     on / off and its page: MODE, RATE, OCTAVES, GATE
  *   SEQ    SEQ     16 steps of up to 4 notes: LENGTH, GATE, STEP, SWING; PLAY start / stop, REC record
  *                  (step recording: SEL is a rest); REC held 1 s clears the pattern
@@ -616,8 +617,7 @@ enum {
     P_VRATE, P_VDEPTH, P_VTONE, P_VMIX,         /* FX: VIBRATO */
     P_ETIME, P_EFB, P_ETONE, P_EMIX,            /*     ECHO */
     P_RSIZE, P_RTONE, P_RTYPE, P_RMIX,          /*     REVERB */
-    P_SPK, P_VEL, P_RSV2, P_RSV3,               /* EQ (the three after it: the old EQ's places; VELOCITY, SETUP's on
-                                                 * the SMK-37, in the first) */
+    P_SPK, P_VEL, P_BRIGHT, P_LIGHTS,           /* old EQ places: velocity and background lights */
     P_BPM, P_TUNE, P_LEN, P_LOOK,               /* SETUP */
     P_AMODE, P_ARATE, P_AOCT, P_AGATE,          /* ARP */
     P_SLEN, P_SGATE, P_STEP, P_SWING,           /* SEQ */
@@ -634,7 +634,7 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 100, 80, 1}, {0, 100, 50, 1}, {0, 100, 70, 1}, {0, 100, 100, 1},   /* (VIBRATO: 5.5 Hz, on) */
     {0, 100, 38, 1}, {0, 100, 35, 1}, {0, 100, 45, 1}, {0, 100, 0, 1},
     {0, 100, 55, 1}, {0, 100, 45, 1}, {0, 1, 1, 1}, {0, 100, 34, 1},
-    {0, 3, 0, 1}, {0, 100, 50, 1}, {0, 0, 0, 1}, {0, 0, 0, 1},
+    {0, 3, 0, 1}, {0, 100, 50, 1}, {0, 100, 0, 1}, {0, 3, 0, 1},
     {40, 240, 90, 1}, {-50, 50, 0, 1}, {0, 1, 0, 1}, {0, 1, 1, 1},
     {0, 4, 0, 1}, {0, 5, 3, 1}, {1, 3, 1, 1}, {10, 100, 60, 5},
     {1, 16, 16, 1}, {10, 100, 80, 5}, {0, 15, 0, 1}, {0, 100, 0, 5},
@@ -692,10 +692,25 @@ static const uint16_t COLOR_PAL[6][3] = {      /* COLOUR: the screen's lamps, th
 static uint16_t c_pal[3];                       /* (the one chosen: mel_ui.c's C_LAMP, C_LAMPT, C_OXIDE2) */
 
 static uint8_t by_lofi, by_fx;                  /* LFO / FX held: LOFI / FX out (not saved: a power-on has them in) */
+enum { LIGHT_ALL, LIGHT_SETUP, LIGHT_KEYS, LIGHT_SYSTEM };
+static void lights_apply(void)
+{
+    const uint32_t setup = (1u << BTN_HOME) | (1u << BTN_SEL) | (1u << BTN_LFO) | (1u << BTN_FX) |
+                          (1u << BTN_EDIT) | (1u << BTN_GLO) | (1u << BTN_ARP) | (1u << BTN_SEQ);
+    uint32_t system = (1u << BTN_OCT_DOWN) | (1u << BTN_OCT_UP) | (1u << BTN_PLAY) | (1u << BTN_REC) |
+                      (1u << BTN_SAVE) | (1u << BTN_ENV);
+    uint32_t mode = (uint32_t)PV(P_LIGHTS);
+#if BOARD_SMK37
+    system |= (1u << BTN_KNOB_BANK) | (1u << BTN_FADER_BANK) | (1u << BTN_LEFT) | (1u << BTN_RIGHT);
+#endif
+    fm1_led_backlight(mode == LIGHT_SETUP ? setup : mode == LIGHT_SYSTEM ? system : mode == LIGHT_ALL ? setup | system : 0u,
+                      mode == LIGHT_KEYS || mode == LIGHT_ALL, (uint32_t)PV(P_BRIGHT) * 40u);
+}
 static int32_t echo_ms(int32_t v) { return 60 + v * v * 940 / 10000; }   /* TIME: finer where it is short */
 static void apply(void)                         /* the parameters -> the sound */
 {
     int32_t d = PV(P_VDEPTH);
+    lights_apply();
     p_sound = (uint8_t)PV(P_SOUND);
     c_pal[0] = COLOR_PAL[PV(P_COLOR)][0];
     c_pal[1] = COLOR_PAL[PV(P_COLOR)][1];
@@ -771,15 +786,15 @@ static char *put_int(char *p, int32_t v, int sign)
 }
 
 /* ---- the pages: a button is a section (a group of pages); its knobs, what they show */
-enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_VIB, PG_ECHO, PG_VERB, PG_EQ, PG_SETUP, PG_SOUNDS, PG_ARP, PG_SEQ, NPG };
+enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_VIB, PG_ECHO, PG_VERB, PG_EQ, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP, PG_SEQ, NPG };
 enum { G_PLAY, G_LAYER, G_LOFI, G_FX, G_EQ, G_SETUP, G_ARP, G_SEQ, NG };
-static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_LOFI, G_LOFI, G_FX, G_FX, G_FX, G_EQ, G_SETUP, G_SETUP, G_ARP,
+static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_LOFI, G_LOFI, G_FX, G_FX, G_FX, G_EQ, G_SETUP, G_SETUP, G_SETUP, G_ARP,
                                       G_SEQ};
 static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_VIB, PG_EQ, PG_SETUP, PG_ARP, PG_SEQ};
-static const uint8_t G_COUNT[NG] = {1, 1, 2, 3, 1, 2, 1, 1};
+static const uint8_t G_COUNT[NG] = {1, 1, 2, 3, 1, 3, 1, 1};
 static const char *const G_NAME[NG] = {"PLAY", "LAYER", "LOFI", "FX", "EQ", "SETUP", "ARP", "SEQ"};
 static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "VIBRATO", "ECHO", "REVERB", "EQ", "SETUP",
-                                         "SOUNDS", "ARP", "SEQ"};
+                                         "SOUNDS", "LIGHTS", "ARP", "SEQ"};
 enum { F_NUM, F_ST, F_DB, F_CT, F_PCT, F_EMS, F_VHZ, F_X, F_STEP, F_BPM, F_SND, F_OCT, F_ENUM };
 typedef struct {
     uint8_t pid, fmt;
@@ -789,6 +804,7 @@ typedef struct {
 static const char *const N_LEN[2] = {"HELD", "8 SEC"};
 static const char *const N_LOOK[2] = {"CLEAN", "TAPE"};
 static const char *const N_PMODE[2] = {"SHARED", "OWN"};
+static const char *const N_LIGHTS[4] = {"ALL", "SETTINGS", "KEYS", "SYSTEM"};
 static const char *const N_SPK[4] = {"FLAT", "LOWCUT", "BASS+", "HIGHCUT"};   /* (Felucca's, and HIGHCUT) */
 static const char *const N_RTYPE[2] = {"HALL", "PLATE"};
 static const char *const ARP_MODE[5] = {"UP", "DOWN", "UP+DN", "RANDOM", "PLAYED"};
@@ -809,6 +825,7 @@ static const ctl_t CTL[NPG][4] = {
      {0, 0, 0, 0}},
 #endif
     {{P_PMODE, F_ENUM, "PLAY", N_PMODE}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_BRIGHT, F_PCT, "BRIGHT", 0}, {P_LIGHTS, F_ENUM, "AREA", N_LIGHTS}, {0, 0, 0, 0}, {0, 0, 0, 0}},
     {{P_AMODE, F_ENUM, "MODE", ARP_MODE}, {P_ARATE, F_ENUM, "RATE", ARP_RATE}, {P_AOCT, F_X, "OCTAVES", 0},
      {P_AGATE, F_PCT, "GATE", 0}},
     {{P_SLEN, F_NUM, "LENGTH", 0}, {P_SGATE, F_PCT, "GATE", 0}, {P_STEP, F_STEP, "STEP", 0}, {P_SWING, F_PCT, "SWING", 0}},
@@ -1001,8 +1018,8 @@ static void app_init(void)
     if (PV(P_PMODE) || !n)                      /* (OWN: the knobs are the sound playing's) */
         for (k = 0; k < NPLAY; k++)
             set.p[P_TONE + k] = set.play[PV(P_SOUND)][k];
-    if (n && s.ver < 12u)                       /* (the old EQ's LOW was where SPEAKER is: FLAT) */
-        set.p[P_SPK] = set.p[P_RSV2] = set.p[P_RSV3] = 0;
+    if (n && s.ver < 12u)                       /* old EQ values: speaker FLAT, background off */
+        set.p[P_SPK] = set.p[P_BRIGHT] = set.p[P_LIGHTS] = 0;
     if (n && s.ver < 14u)                       /* (VELOCITY: new) */
         set.p[P_VEL] = PINFO[P_VEL][2];
     set.variant[sound_family((uint32_t)PV(P_SOUND))] = (uint8_t)(PV(P_SOUND) - INST_FIRST[sound_family((uint32_t)PV(P_SOUND))]);

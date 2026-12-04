@@ -8,6 +8,7 @@ let Processor;
 vm.runInNewContext(await readFile("web/emu/worklet.js", "utf8"), {
   WebAssembly,
   Uint8Array,
+  sampleRate: 44100,
   AudioWorkletProcessor: class { port = { postMessage() {} }; },
   registerProcessor(name, cls) { Processor = cls; },
 });
@@ -42,5 +43,25 @@ for (const [board, path] of paths.entries()) {
   while (rx.web_now_ms() < 3000) rx.web_render(1024);
   assert.ok(rx.web_settings_writes() > 0);
   assert.equal(new DataView(rx.memory.buffer).getInt16(rx.web_settings() + 4, true), 7);
+  const lighting = saved.slice();
+  const prefs = new DataView(lighting.buffer);
+  prefs.setInt16(4 + 32 * 2, 50, true); // BRIGHT, in the old reserved EQ slot
+  prefs.setInt16(4 + 33 * 2, 2, true); // KEYS
+  const backlit = new Processor();
+  await backlit.onMessage({ type: "load", wasm, settings: lighting });
+  const bx = backlit.ex;
+  assert.equal(bx.web_backlight_ns(), 2000);
+  assert.equal(bx.web_backlight(0) >>> 0, board ? 0 : 0xffffc000);
+  assert.equal(bx.web_backlight(1), board ? 0 : 0x1ff);
+  for (let i = 0; i < 3; i++) {
+    bx.web_button(board ? 10 : 7, 1); bx.web_render(1024);
+    bx.web_button(board ? 10 : 7, 0); bx.web_render(1024);
+  }
+  bx.web_enc(board ? 5 : 3, 1); bx.web_render(1024); // LIGHTS: AREA -> SYSTEM
+  assert.equal(bx.web_backlight_ns(), 2000);
+  assert.ok(bx.web_backlight(0) & (1 << (board ? 16 : 12))); // PLAY
+  assert.equal(bx.web_backlight(0) & (1 << (board ? 14 : 2)), 0); // FX
+  assert.equal(bx.web_backlight(1), 0);
+  backlit.publish();
   console.log(`${path}: browser settings save, reload and bounds: OK`);
 }

@@ -65,6 +65,18 @@ static uint32_t fm1_input_note_edges(void) { return 0; }
 static int32_t web_enc_acc[WEB_NENC];
 static int32_t fm1_enc_take(uint32_t e) { int32_t d = web_enc_acc[e % WEB_NENC]; web_enc_acc[e % WEB_NENC] = 0; return d; }
 static uint32_t web_led[2];                     /* bit id: buttons 0..13, keys 14..40 */
+static uint32_t web_bg[2], web_bg_ns;
+static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+{
+    web_bg[0] = buttons;
+    web_bg[1] = 0;
+#if !BOARD_SMK37
+    if (keys) { web_bg[0] |= 0xFFFFC000u; web_bg[1] = 0x1FFu; }
+#else
+    (void)keys;
+#endif
+    web_bg_ns = ns;
+}
 static void fm1_led_key(uint32_t id, int on)
 {
     if (id < 64u) {
@@ -235,6 +247,8 @@ EXPORT void web_midi(uint32_t st, uint32_t d1, uint32_t d2)
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_leds(uint32_t half) { return web_led[half & 1u]; }
+EXPORT uint32_t web_backlight(uint32_t half) { return web_bg[half & 1u]; }
+EXPORT uint32_t web_backlight_ns(void) { return web_bg_ns; }
 EXPORT uint8_t *web_settings(void) { return web_set; }
 EXPORT int32_t web_settings_len(void) { return web_set_len; }
 EXPORT uint32_t web_settings_capacity(void) { return sizeof web_set; }

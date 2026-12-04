@@ -236,6 +236,8 @@ static void smk_wheels(void)
 /* ---- the pads' and the extra buttons' lights */
 static void smk_rgb(uint32_t p, const uint8_t *c, uint32_t lv)   /* c at lv / 256 */
 {
+    if (!lv && (PV(P_LIGHTS) == LIGHT_ALL || PV(P_LIGHTS) == LIGHT_KEYS))
+        lv = (uint32_t)PV(P_BRIGHT) * 32u / 100u;
     padled_set(p, (uint8_t)(c[0] * lv >> 8), (uint8_t)(c[1] * lv >> 8), (uint8_t)(c[2] * lv >> 8));
 }
 static void smk_leds(void)

@@ -65,8 +65,10 @@ class Mel extends AudioWorkletProcessor {
 
   publish() {
     const ex = this.ex, mem = ex.memory.buffer, msg = { type: "frame" }, transfer = [];
-    const leds = ex.web_leds(0) + "," + ex.web_leds(1);
-    if (leds !== this.sentLeds) { this.sentLeds = leds; msg.leds = [ex.web_leds(0) >>> 0, ex.web_leds(1) >>> 0]; }
+    const levels = [ex.web_leds(0) >>> 0, ex.web_leds(1) >>> 0,
+      ex.web_backlight(0) >>> 0, ex.web_backlight(1) >>> 0, ex.web_backlight_ns() / 4000];
+    const leds = levels.join(",");
+    if (leds !== this.sentLeds) { this.sentLeds = leds; msg.leds = levels; }
     if (ex.web_pads) {
       const pads = Array.from(new Uint32Array(mem, ex.web_pads(), 16));
       const key = pads.join(",");

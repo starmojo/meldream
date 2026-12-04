@@ -159,6 +159,18 @@ static volatile uint8_t smk_extq_w, smk_extq_r;
 
 static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i) */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
+static volatile uint32_t smk_bg[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+static volatile uint32_t smk_bg_level;           /* 0..4000: at most 1/8 duty, active indicators keep their level */
+static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+{
+    uint32_t i, mask[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+    (void)keys;                                /* the SMK has RGB pads instead of key LEDs */
+    for (i = 0; i < 18u; i++)
+        if (buttons >> i & 1u) mask[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
+    smk_bg[0] = mask[0];
+    smk_bg[1] = mask[1];
+    smk_bg_level = ns;
+}
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
 
@@ -208,7 +220,13 @@ FM1_INLINE uint32_t smk__rows(void)             /* 1 = closed */
 FM1_INLINE void smk__shift(uint32_t col)        /* start the DMA of column col's word (needs a static buffer) */
 {
     static uint32_t w;
+    static uint32_t bg_phase[2];                 /* each group gets its own pulse density */
     w = SMK_COLW(col) & smk_ledw[smk_grp] & smk_muxw;
+    bg_phase[smk_grp] += smk_bg_level;
+    if (bg_phase[smk_grp] >= 32000u) {
+        bg_phase[smk_grp] -= 32000u;
+        w &= smk_bg[smk_grp];
+    }
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&w;
     SMK_SPI2_CNT = 4u;

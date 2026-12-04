@@ -113,6 +113,20 @@ static uint8_t fm1_led_dim[FM1_NCOL];   /* same layout as fm1_led: the glow */
 static uint8_t fm1_led_bg[FM1_NCOL];    /* same layout: the backlight (labels readable in the dark) */
 static volatile uint16_t fm1_led_bg_ns; /* the backlight pulse a frame (ns), 0 = off (menu LIGHTS) */
 
+static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+{
+    uint32_t p, r;
+    for (p = 0; p < FM1_NCOL; p++) {
+        uint8_t mask = 0;
+        for (r = 1; r < 5u; r++) {
+            int32_t id = FM1_KEYMAP[r][p];
+            if (id >= 0 && (id < 14 ? (buttons >> id) & 1u : keys)) mask |= (uint8_t)(1u << r);
+        }
+        fm1_led_bg[p] = mask;
+    }
+    fm1_led_bg_ns = (uint16_t)ns;
+}
+
 static void fm1__led_lines(uint32_t rowmask)
 {
     uint32_t r;

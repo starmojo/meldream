@@ -594,6 +594,21 @@ static void stage_setup(void)                   /* SETUP: the settings, the one 
     rrect(184, 47, 20, 14, 3, C_OXIDE2);
 }
 
+static void stage_lights(void)
+{
+    char s[12];
+    fmt_val(&CTL[PG_LIGHTS][0], PV(P_BRIGHT), s);
+    tx(12, 8, &F16, "BRIGHT", C_INK2);
+    tx(92, 8, &F16, s, C_INK);
+    tx(12, 36, &F16, "AREA", C_INK2);
+    tx(92, 36, &F16, N_LIGHTS[PV(P_LIGHTS)], C_INK);
+    if (touched < 2u) rrect(2, 12 + (int32_t)touched * 28, 6, 8, 3, C_LAMP);
+    tx(12, 76, &F16, "ACTIVE LIGHTS STAY ON", C_INK2);
+#if BOARD_SMK37
+    tx(12, 92, &F16, "KEYS: RGB PADS", C_INK2);
+#endif
+}
+
 static void stage_sounds(void)                  /* SOUNDS: every sound's PLAY, the one playing lit */
 {
     static const char *const HEAD[NPLAY] = {"TONE", "PITCH", "ATK", "REL"};
@@ -734,7 +749,7 @@ static void ui_motion(void)                     /* the cassette's tape runs with
 static void draw_stage(void)
 {
     static void (*const STAGE[NPG])(void) = {stage_play, stage_layer, stage_tape, stage_wear, stage_vib, stage_echo, stage_verb,
-                                             stage_eq, stage_setup, stage_sounds, stage_arp, stage_seq};
+                                             stage_eq, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq};
     cv_begin(240, STAGE_H, C_BODY);
     cv_oy = (STAGE_H - 108) / 2;
     STAGE[page]();

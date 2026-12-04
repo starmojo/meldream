@@ -53,6 +53,9 @@ h1 { margin: 0; font-size: 2.4rem; line-height: 1.1; letter-spacing: .02em; }
 .down .face { stroke: #5fd0c3; stroke-width: 3; }
 .lit .face.white { fill: #2fb5a8; }
 .lit .face.black { fill: #109488; }
+.backlit .face.btn, .backlit .face.white, .backlit .face.black { fill: var(--backlight); }
+.lit.backlit .face.btn, .lit.backlit .face.black { fill: #109488; }
+.lit.backlit .face.white { fill: #2fb5a8; }
 .fn.dim { fill: #8a8a90; font-weight: 400; }
 .fn { fill: #5fd0c3; font: 600 13px system-ui, sans-serif; letter-spacing: .04em; }
 .fn.bfn { font-size: 10.5px; letter-spacing: 0; }
@@ -479,11 +482,18 @@ function drawScreen(fb) {
   }
   sctx.putImageData(img, 0, 0);
 }
-function drawLeds([lo, hi]) {
-  for (const b of Object.values(buttons)) b.g.classList.toggle("lit", !!((lo >>> b.id) & 1));
+function drawLeds([lo, hi, bgLo, bgHi, level]) {
+  for (const b of Object.values(buttons)) {
+    b.g.classList.toggle("lit", !!((lo >>> b.id) & 1));
+    b.g.classList.toggle("backlit", level > 0 && !!((bgLo >>> b.id) & 1));
+    b.g.style.setProperty("--backlight", `color-mix(in srgb, #109488 ${level * 45}%, #303034)`);
+  }
   for (let k = 0; k < 27; k++) {
     const id = 14 + k, on = id < 32 ? (lo >>> id) & 1 : (hi >>> (id - 32)) & 1;
     keys[k].classList.toggle("lit", !!on);
+    const bg = id < 32 ? (bgLo >>> id) & 1 : (bgHi >>> (id - 32)) & 1;
+    keys[k].classList.toggle("backlit", level > 0 && !!bg);
+    keys[k].style.setProperty("--backlight", `color-mix(in srgb, #2fb5a8 ${level * 45}%, #2f2f32)`);
   }
 }
 

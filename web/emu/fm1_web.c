@@ -102,7 +102,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #include "gfx.c"
 
 /* settings: the page keeps them (localStorage) and hands them back before boot */
-static uint8_t web_set[256];
+static uint8_t web_set[512];
 static int32_t web_set_len = -1;
 static uint32_t web_set_writes;
 static int settings_load(void *p, uint32_t n)
@@ -237,7 +237,8 @@ EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_leds(uint32_t half) { return web_led[half & 1u]; }
 EXPORT uint8_t *web_settings(void) { return web_set; }
 EXPORT int32_t web_settings_len(void) { return web_set_len; }
-EXPORT void web_settings_set_len(int32_t n) { web_set_len = n < 0 || n > 256 ? -1 : n; }
+EXPORT uint32_t web_settings_capacity(void) { return sizeof web_set; }
+EXPORT void web_settings_set_len(int32_t n) { web_set_len = n < 0 || n > (int32_t)sizeof web_set ? -1 : n; }
 EXPORT uint32_t web_settings_writes(void) { return web_set_writes; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }

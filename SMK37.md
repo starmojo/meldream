@@ -39,7 +39,7 @@ Every control on the surface does one thing, always. A light means something is 
 | Fader 1 | MIX: up the top row, down the bottom one |
 | Fader 2 / 3 | how much LOFI / how much FX |
 | Fader 4 | VOLUME |
-| K1 / K2 / K3 / K4 | TONE / SELECT (the hand on the reel) / TEMPO / PITCH |
+| K1 / K2 / K3 / K4 | TONE / TEMPO / INSTRUMENT VARIANT / PITCH |
 | K5..K8 | the page's four knobs (the plate on the screen) |
 | < > | the section's pages, back and on |
 | FADER BANK | UNDO: the last knob or pad change back; again: redone (lit while there is one) |

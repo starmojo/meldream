@@ -10,7 +10,7 @@ ZIG="${ZIG:-.venv-zig/bin/python -m ziglang}"
 mkdir -p build/emu build/gen
 # shellcheck disable=SC2086
 $ZIG cc -target wasm32-freestanding -O2 -nostdlib -fno-builtin -Wall -Wno-unused-function \
-    -DDINGHY_WEB "-DAPP_VER=\"${APP_VER:-web}\"" -Ifirmware/src -Ifirmware/gen -Ibuild/gen \
+    -DDINGHY_WEB "-DAPP_VER=\"${APP_VER:-web}\"" -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -Ibuild/gen \
     -Wl,--no-entry -Wl,--export-dynamic -Wl,-z,stack-size=1048576 -Wl,--initial-memory=33554432 \
     -o build/emu/mel.wasm firmware/src/mel.c
 # shellcheck disable=SC2086

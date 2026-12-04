@@ -26,7 +26,7 @@ class Mel extends AudioWorkletProcessor {
       try {
         const { instance } = await WebAssembly.instantiate(m.wasm, {});   // (mel.wasm, or mel-smk37.wasm)
         const ex = instance.exports;
-        if (m.settings && m.settings.length) {
+        if (m.settings && m.settings.length && m.settings.length <= ex.web_settings_capacity()) {
           new Uint8Array(ex.memory.buffer, ex.web_settings(), m.settings.length).set(m.settings);
           ex.web_settings_set_len(m.settings.length);
         }

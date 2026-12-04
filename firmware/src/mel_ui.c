@@ -258,6 +258,11 @@ static void spr_piano(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)
     static const uint8_t F[4] = {1, 2, 3, 2};   /* playing: the hands up the keys and back (200 ms each) */
     spr_pix(&SPR_PIANO, lv ? F[t / 200u % 4u] : 0u, cx, cy, s, 15);   /* (silent: hands in its lap) */
 }
+static void spr_organ(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)
+{
+    static const uint8_t F[4] = {1, 2, 3, 2};
+    spr_pix(&SPR_ORGAN, lv ? F[t / 180u % 4u] : 0u, cx, cy, s, 15);
+}
 static void spr_sax(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a bear with a saxophone
                                                                                    * (drawn), moving with the notes */
 {
@@ -279,6 +284,12 @@ static void spr_sound(const char *nm, int32_t cx, int32_t cy, int32_t sc, uint32
     else if (nm[0] == 'V' && nm[2] == 'B') spr_vibes(cx, cy, sc, t, lv);
     else if (nm[0] == 'V') spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
     else if (nm[0] == 'P') spr_piano(cx, cy, sc, t, lv);
+    else if (nm[0] == 'K') spr_piano(cx, cy, sc, t, lv);
+    else if (nm[0] == 'O' && nm[1] == 'R' && nm[2] == 'G') spr_organ(cx, cy, sc, t, lv);
+    else if (nm[0] == 'O') {
+        spr_violins(cx - 16 * sc / 256, cy, sc * 3 / 4, t, lv);
+        spr_sax(cx + 18 * sc / 256, cy, sc * 3 / 4, t, lv);
+    }
     else if (nm[0] == 'C') spr_cello(cx, cy, sc, t, lv);
     else if (nm[0] == 'S') spr_sax(cx, cy, sc, t, lv);
 }
@@ -329,8 +340,8 @@ static void draw_header(int sounding)
 {
     uint32_t g = PG_GROUP[page], k;
     int32_t x, xe;
-    static uint32_t a, t0;                      /* the reel: turning while tapes run, and with the hand on it */
-    a += (uint32_t)((sounding ? 600 : 0) + reel16 / 2) * (fm1_ms - t0) * 0x2000u;
+    static uint32_t a, t0;                      /* the reel turns while tapes run */
+    a += (uint32_t)(sounding ? 600 : 0) * (fm1_ms - t0) * 0x2000u;
     t0 = fm1_ms;
     cv_begin(240, 24, C_BODY);
     disc(12, 12, 9, C_SKIRT);                   /* the reel */
@@ -379,7 +390,7 @@ static void draw_header(int sounding)
 /* ---- the stages */
 static uint32_t sel_angle(uint32_t k)          /* the track selector's positions, spread from -90 to +90 degrees */
 {
-    return MEL_NSETS > 1u ? (uint32_t)((int32_t)0xC0000000u + (int32_t)(k * (0x80000000u / (MEL_NSETS - 1u)))) : 0u;
+    return (uint32_t)((int32_t)0xC0000000u + (int32_t)(sound_family(k) * (0x80000000u / (NINSTRUMENTS - 1u))));
 }
 static void stage_play(void)                    /* the sound (and the layer), the track selector */
 {
@@ -387,14 +398,16 @@ static void stage_play(void)                    /* the sound (and the layer), th
     if (ly) {                                   /* (two fit beside the selector at their size; one, half as big again) */
         spr_sound(MEL_SET_NAME[snd], 104, 50, 256, t, spr_lv());
         spr_sound(MEL_SET_NAME[ly - 1u], 192, 50, 256, t + 400u, spr_lv());
-        tx_c(34, 100, &F16, MEL_SET_NAME[ly - 1u], C_LAMPT);
+        tx_c(44, 100, &F16, MEL_SET_NAME[ly - 1u], C_LAMPT);
     } else
         spr_sound(MEL_SET_NAME[snd], 150, 54, 384, t, spr_lv());
-    tx_c(34, 86, &F16, MEL_SET_NAME[snd], C_INK);   /* the names, small, under the selector */
-    for (k = 0; k < MEL_NSETS && k < 6u; k++) { /* A B C D E round the selector: the sound's needle, the layer's lit */
-        uint32_t ph = sel_angle(k);
-        char l[2] = {(char)('A' + k), 0};
-        tx_c(34 + sn(ph, 26), 44 - cs(ph, 26) - 8, &F16, l, k == snd ? C_INK : ly == k + 1u ? C_LAMPT : C_INK2);
+    tx_c(44, 86, &F16, INST_NAME[sound_family(snd)], C_INK);
+    if (sound_family(snd) == 5u)
+        tx_c(44, 106, &F16, PIANO_VARIANT[snd - INST_FIRST[5]], C_INK2);
+    for (k = 0; k < NINSTRUMENTS; k++) {
+        uint32_t ph = sel_angle(INST_FIRST[k]);
+        thick(34 + sn(ph, 23), 44 - cs(ph, 23), 34 + sn(ph, 28), 44 - cs(ph, 28), 2,
+              k == sound_family(snd) ? C_INK : ly && k == sound_family(ly - 1u) ? C_LAMPT : C_INK2);
     }
     disc(34, 52, 14, C_SKIRT);
     disc(34, 52, 11, C_KNOB);
@@ -589,11 +602,13 @@ static void stage_sounds(void)                  /* SOUNDS: every sound's PLAY, t
     tx(8, 0, &F16, own ? "PLAY OWN" : "PLAY SHARED", C_INK);
     for (i = 0; i < NPLAY; i++)
         tx_c(100 + (int32_t)i * 41, 16, &F16, HEAD[i], C_INK2);
-    for (k = 0; k < MEL_NSETS; k++) {
-        int32_t y = 31 + (int32_t)k * 15;
+    uint32_t first = snd > 2u ? snd - 2u : 0u;
+    if (first > MEL_NSETS - 6u) first = MEL_NSETS - 6u;
+    for (k = first; k < first + 6u; k++) {
+        int32_t y = 31 + (int32_t)(k - first) * 15;
         uint16_t c = k == snd ? C_INK : own ? C_INK2 : C_BODY2;
         if (k == snd) rrect(2, y + 4, 6, 8, 3, C_LAMP);
-        s[0] = (char)('A' + k); s[1] = ' '; put(s + 2, MEL_SET_NAME[k]);
+        s[0] = (char)('A' + sound_family(k)); s[1] = ' '; put(s + 2, k == 10u ? "ORCH" : MEL_SET_NAME[k]);
         tx(12, y, &F16, s, c);
         for (i = 0; i < NPLAY; i++) {           /* (the one playing: the knobs as they are) */
             int32_t v = k == snd || !own ? PV(P_TONE + i) : set.play[k][i];
@@ -710,7 +725,7 @@ static void ui_motion(void)                     /* the cassette's tape runs with
     uint32_t dt = fm1_ms - t_reel;
     t_reel = fm1_ms;
     if (ui_lv) {
-        int32_t sp = (40 + ui_lv / 4 + fxv_wow / 64 + reel16 / 40) >> set.half;   /* (HALF SPEED: half as fast; the
+        int32_t sp = (40 + ui_lv / 4 + fxv_wow / 64) >> set.half;   /* (HALF SPEED: half as fast; the
                                                  * hand on the reel) */
         tape_run += (uint32_t)(sp > 0 ? sp : 0) * dt;   /* (16000 a frame: 400 ms at the tapes' speed) */
     } else

@@ -1,0 +1,30 @@
+# Steinway, Kawai, Knight, violin, organ, orchestra, cello; C4, including sample loops.
+100 enc 6 5
+200 keys 128
+600 shot
+1400 keys 0
+1800 enc 1 1
+2000 keys 128
+2400 shot
+3200 keys 0
+3600 enc 1 1
+3800 keys 128
+4200 shot
+5000 keys 0
+5400 enc 6 1
+5600 keys 128
+6000 shot
+6800 keys 0
+7200 enc 6 1
+7400 keys 128
+7800 shot
+8600 keys 0
+9000 enc 6 1
+9200 keys 128
+9600 shot
+10400 keys 0
+10800 enc 6 -6
+11000 keys 128
+11400 shot
+12200 keys 0
+13000 end

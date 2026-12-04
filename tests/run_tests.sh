@@ -20,6 +20,10 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 
 run "FM-1 app on the host: the default script plays, screens and sound" sh tests/run_host.sh
 run "SMK-37 app on the host: the default script" env BOARD=smk37 sh tests/run_host.sh
+$CC -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/instruments_test" tests/instruments_test.c
+run "Meldream: instrument variants, tempo, saved settings and sample loops" "$OUT/instruments_test"
+$CC -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/instruments_test_smk" tests/instruments_test.c
+run "Meldream SMK-37: variants, tempo, saved settings and sample loops" "$OUT/instruments_test_smk"
 run "FM-1 MIDI: USB, the TRS jack, a clock, the channel" sh tests/run_host.sh tests/scripts/midi.txt
 run "SMK-37: velocity, a pad, an outer key, the pitch wheel" env BOARD=smk37 sh tests/run_host.sh tests/scripts/smk37.txt
 

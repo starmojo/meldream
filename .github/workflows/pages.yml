@@ -43,8 +43,9 @@ jobs:
           python-version: "3.12"
       - name: The simulator (main)
         run: |
-          pip install ziglang==0.17.0
+          pip install ziglang==0.17.0.post0
           ZIG="python -m ziglang" sh web/emu/build.sh
+          node tests/web_settings_test.mjs
       - name: The installer (the newest release) and the site
         env:
           GH_TOKEN: ${{ github.token }}

@@ -30,7 +30,27 @@ complete source under the same licence too.
 | MEL's reverbs (`firmware/src/mel_fx.c`, REVERB's TYPE): HALL, ported from Felucca's HALL (`firmware/src/fx.c`: its lines, diffusers, Paley matrix, drift and gains); PLATE, Jon Dattorro's plate ("Effect Design, Part 1", JAES 1997) after FoMni's (`firmware/src/dsp/omni.c`), in integers at 22.05 kHz | GPL-3.0 | Leo Kuroshita (Hügelton Instruments), [Felucca](https://github.com/hugelton/Felucca); Charles Vestal, [FoMni](https://github.com/charlesvestal/fm1-fomni) |
 | How the piano is made and played: SLOOP's `tools/gen_samples.py` ("piano"), `sampleio.py` and `firmware/src/eng_sample.c` with its LOFI KEYS preset, ported to `tools/gen_tapes.py` (`sloop_piano`) and `firmware/src/mel.c` (a kind 1 zone) | GPL-3.0 | Leo Kuroshita (Hügelton Instruments) and isod89, [SLOOP](https://github.com/isod89/sloop-fm1) |
 
-## The drawings
+## Meldream additions
+
+`tools/gen_meldream_tapes.py` adds CC0 recordings to `firmware/gen/mel_tapes.h`:
+
+- KAWAI and KNIGHT: [VCSL](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e),
+  Versilian Studios / Sam Gossner, Grand Piano Kawai and Upright Piano Knight.
+- ORGAN: VCSL's Pipe Organ, Quiet manual III, recorded by Simon Dalzell / Ivy Audio, winter 2015–16.
+- VIOLIN: [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e),
+  Solo Violin / Arco Vib. The library credits Sam Gossner and Simon Dalzell for recording,
+  and Elan Hickler / Soundemote for sample cutting.
+- ORCHESTRA: a premix of VSCO 2 CE's Violin Section / susVib and Trumpet / sus.
+
+Both libraries publish their samples under CC0 1.0; see their pinned `LICENSE` files.
+Exact source paths, notes and processing are in the generator. The original FMEL-1 sample
+conditions above still apply to the inherited banks. SAX is re-encoded as block ADPCM to make room.
+The organ's owl sprite (`assets/sprites/organ_*.png`, source `assets/organ-sheet.png`) was generated
+with OpenAI image_gen for Meldream and prepared as four 88x80 frames with a shared palette.
+The prompt and reference paths are recorded in `assets/organ-sprites-prompt.txt`.
+The orchestra display combines the inherited sprites.
+
+## The drawings (inherited)
 
 The instruments on MEL's screen and its cassette, the snake (`assets/sprites/`, and `firmware/gen/mel_sprites.h`, made
 from them by `tools/gen_sprites.py`) are drawn by Javi and used here with his permission. They are his: not under the

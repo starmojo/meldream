@@ -12,7 +12,7 @@
  *             A sound's pad is dark until chosen, then its colour, brighter with what it plays
  *   faders    as the signal runs: MIX (up: the top row, down: the bottom), LOFI and FX (how much), VOLUME. Where a
  *             fader is, is the value (the four are not saved)
- *   knobs     K5..K8 the page's four (the plate); K1 TONE, K2 SELECT (the hand on the reel), K3 TEMPO, K4 PITCH
+ *   knobs     K5..K8 the page's four (the plate); K1 TONE, K2 TEMPO, K3 VARIANT, K4 PITCH
  *   wheels    pitch = the motor (+-2 semitones), mod = the vibrato's DEPTH (up to all of it); the PEDAL jack = sustain (either polarity)
  *   < >       the section's pages, back and on
  *   FADER BANK  UNDO: the last knob or pad change back (again: redone); lit while there is one
@@ -150,12 +150,13 @@ static void smk_pads(void)
         if (!vel || fm1_ms - smk_pad_t[p] < 180u) continue;   /* (a press counts once; let go does nothing) */
         smk_pad_t[p] = fm1_ms;
         if (col < MEL_NSETS && p < 8u) {        /* SOUND A..F */
-            if ((uint32_t)PV(P_SOUND) != col) {
+            if (sound_family((uint32_t)PV(P_SOUND)) != col) {
                 smk_undo_note(P_SOUND, PV(P_SOUND));
-                to_sound((int32_t)col);
+                to_instrument(col);
             }
         } else if (col < MEL_NSETS) {           /* the LAYER's sound A..F; the one it is: off */
-            uint32_t ly = (uint32_t)PV(P_BSND) == col + 1u ? 0u : col + 1u;
+            uint32_t bank = INST_FIRST[col] + set.variant[col];
+            uint32_t ly = (uint32_t)PV(P_BSND) == bank + 1u ? 0u : bank + 1u;
             char s[24];
             smk_undo_note(P_BSND, PV(P_BSND));
             set_param(P_BSND, (int32_t)ly);
@@ -241,12 +242,12 @@ static void smk_leds(void)
 {
     static const uint8_t WHITE[3] = {255, 244, 230}, AMBER[3] = {255, 120, 0};
     static uint32_t t;
-    uint32_t p, snd = (uint32_t)PV(P_SOUND), ly = (uint32_t)PV(P_BSND), lv = 120u + (uint32_t)ui_lv * 136u / 256u;
+    uint32_t p, snd = sound_family((uint32_t)PV(P_SOUND)), ly = (uint32_t)PV(P_BSND), lv = 120u + (uint32_t)ui_lv * 136u / 256u;
     if (fm1_ms - t < 30u) return;               /* (~1 ms a send: 30 a second is enough) */
     t = fm1_ms;
     for (p = 0; p < 6u; p++) {
         smk_rgb(p, SMK_COL[p], p == snd && p < MEL_NSETS && smk_solo != 2u ? lv : 0u);
-        smk_rgb(8u + p, SMK_COL[p], ly == p + 1u && smk_solo != 1u ? lv : 0u);
+        smk_rgb(8u + p, SMK_COL[p], ly && sound_family(ly - 1u) == p && smk_solo != 1u ? lv : 0u);
     }
     smk_rgb(SP_SOLO_A, WHITE, smk_solo == 1u ? 256u : 0u);
     smk_rgb(SP_SOLO_B, WHITE, smk_solo == 2u ? 256u : 0u);

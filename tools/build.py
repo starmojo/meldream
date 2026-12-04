@@ -62,7 +62,7 @@ BOARD_PREFIX = {"fm1": "FM-1_95", "smk37": "SMK-37 Pro_45"}   # identity: prefix
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}   # smk37: one keyboard, three names
 DATA_FAMILY = "FMEL1"               # the SMK store's owner tag (store.h): 1..7 of A-Z 0-9
-SCREEN_NAME = "FMEL-1"              # the update loader's screen (FM-1, ldr_screen.c): the name and its colour (RGB565)
+SCREEN_NAME = "MELDREAM"            # the update loader's screen (FM-1, ldr_screen.c): the name and its colour (RGB565)
 SCREEN_COLOUR = 0x2E36              # turquoise, #2EC4B6 (the simulator's)
 PRODUCT = "FM-1_950"                # MEL is FM-1_95N (N: the minor version; free in the hub's catalogue: Dinghy is
                                     # 99N); numeric, as installers parse it and resume only FM-1_9NN loaders

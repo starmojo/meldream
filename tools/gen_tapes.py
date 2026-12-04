@@ -402,7 +402,8 @@ def build(src, budget, step, rate, which):
         plan.append((name, files, roots))
     shares = [0.0 if d in SLOOP_PIANO or d in FIXED_LEN else DECAYS.get(d, 1.0) for d, _ in sets]
     bps = [1.0 if d in PCM8 else BLKB / BLK * (1 + 8 / CK) for d, _ in sets]   # bytes a sample (+ the checkpoints)
-    per0 = budget / sum(len(r) * w * b for (_, _, r), w, b in zip(plan, shares, bps))   # every tape as long
+    weight = sum(len(r) * w * b for (_, _, r), w, b in zip(plan, shares, bps))
+    per0 = budget / weight if weight else 0       # fixed-length banks need no shared budget
     out = {"sets": [], "zones": [], "data": bytearray(), "ck": []}
     for (d, _), (name, files, roots), share in zip(sets, plan, shares):
         z0 = len(out["zones"])
@@ -575,7 +576,7 @@ def write(out, path, rate, per):
          f"#define MEL_CK {CK}u",
          f"#define MEL_NSETS {len(out['sets'])}u",
          f"#define MEL_NZONES {len(z)}u",
-         f"/* {len(z)} zones, the tapes' of {per} samples ({per / (rate >> SHIFT_ELSE):.2f} s), {len(data)} B of samples (ADPCM; 8-bit PCM: PCM8), "
+         f"/* {len(z)} zones, {len(data)} B of samples (ADPCM; 8-bit PCM: PCM8), "
          f"{4 * len(out['ck'])} B of checkpoints */",
          "static const char *const MEL_SET_NAME[MEL_NSETS] = {" + ", ".join(f'"{n}"' for n, _, _, _ in out["sets"]) + "};",
          "static const uint8_t MEL_SET_Z0[MEL_NSETS] = {" + ", ".join(str(a) for _, a, _, _ in out["sets"]) + "};",

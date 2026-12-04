@@ -8,7 +8,7 @@
  * four knobs do what the screen's aluminium plate says (on FX pages the last one is always MIX).
  *   HOME   PLAY    the M400: TONE, PITCH (semitones), ATTACK, RELEASE (each sound its own: SETUP's SOUNDS);
  *                  HOME again: the next sound
- *   SEL    LAYER   a second sound on the same tape's other track: SOUND (OFF A B C D E), MIX (between the two), OCTAVE,
+ *   SEL    LAYER   a second sound on the same tape's other track: SOUND (OFF or any bank), MIX (between the two), OCTAVE,
  *                  DETUNE; on its page SEL again turns the SOUND (lit: a layer sounds)
  *   LFO    LOFI    TAPE: WOW, FLUTTER, DRIVE (into the tape: saturation), HISS  -  WEAR: AGE (a copy of a copy:
  *                  the band narrows, and the copying deck adds its flutter, drive), DROPOUT, DRIFT, CRUSH
@@ -23,7 +23,7 @@
  *   ARP    ARP     on / off and its page: MODE, RATE, OCTAVES, GATE
  *   SEQ    SEQ     16 steps of up to 4 notes: LENGTH, GATE, STEP, SWING; PLAY start / stop, REC record
  *                  (step recording: SEL is a rest); REC held 1 s clears the pattern
- *   PRESETS the instrument: FLUTE, CHOIR, CELLO, VIBES, SAX, PIANO, VIOLIN, ORGAN, ORCHESTRA (stops at either end; HOME goes
+ *   PRESETS the instrument: FLUTE, CHOIR, CELLO, BRASS, STRINGS, WOODWIND, M300 (stops at either end; HOME goes
  *          round)   ALGORITHM the instrument variant; SELECT the tempo, anywhere
  *   ENV    HOLD    the notes stay after you let go; the next chord replaces them
  *          held    ENV held 0.6 s: HALF SPEED on / off (as the M4000D's switch): the motor at half speed, the tapes an
@@ -33,9 +33,8 @@
  *   SMK-37 (BOARD_SMK37, SMK37.md): the 37 keys with velocity, the pads, faders, wheels and pedal on top: mel_smk.h
  *
  * The sound: mel_fx.c (the tape, then EQ, VIBRATO, ECHO, REVERB). The screen: mel_ui.c. ARP and SEQ:
- * mel_seq.c. The tapes: firmware/gen/mel_tapes.h (tools/gen_tapes.py): block ADPCM (Erik37's format) at 11025 Hz, a root every 3-4 semitones
- * (the flute as IMA ADPCM, kind 3, without low-pass; the sax as block ADPCM; the piano: VCSL's four
- * keys at 22050 Hz, MEL_RATE, darkening as it rings).
+ * mel_seq.c. The tapes: firmware/gen/mel_tapes.h (tools/gen_meldream_tapes.py): local Plogue banks,
+ * block ADPCM at 11025 Hz, roots every six semitones, looped to fit the sample budget.
  * Integers only (no FPU, no libgcc): docs/RULES.md. */
 #define APP_NAME "MELDREAM"
 #define SMK_MASTER_FADER 4                      /* (SMK-37: the fourth fader is the volume, not K1: mel_smk.h) */
@@ -545,14 +544,12 @@ static void smk_init(void);
 #endif
 static uint32_t ages;
 
-static uint32_t t_hit, n_hit;                   /* (the screen) when a note last started: the ECHO's and REVERB's graphs;
-                                                 * how many have (the sax: every other one) */
+static uint32_t t_hit;                         /* last note start for the ECHO and REVERB graphs */
 static void note_on(uint32_t note)
 {
     uint32_t v, pick = 0, best = 0xFFFFFFFFu;
     int st = struck();
     t_hit = fm1_ms;
-    n_hit++;
     for (v = 0; v < NV && !st; v++)         /* its own voice still sounding: the tape just goes on (the piano: a
                                                  * new strike in a voice of its own, the last one dying away) */
         if ((voice[v].busy || voice[v].gate) && voice[v].note == note) {
@@ -642,7 +639,7 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 5, 0, 1},
 };
 
-#define SET_VER 16u                             /* Meldream: variants and eleven banks */
+#define SET_VER 17u                             /* Plogue banks; previous sound identities are incompatible */
 #define NPLAY 4u                                /* PLAY's TONE PITCH ATTACK RELEASE: each sound its own */
 typedef struct {
     uint8_t ver, np, half, rsv;                 /* half: HALF SPEED */
@@ -1000,7 +997,7 @@ static void to_sound(int32_t v)                 /* the sound v (A = 0), with its
     changed(99);
     redraw |= 8u;
     s[0] = (char)('A' + family);
-    put(s + 3, family == 5u ? PIANO_VARIANT[set.variant[family]] : INST_NAME[family]);
+    put(s + 3, INST_COUNT[family] > 1u ? INST_VARIANT[v] : INST_NAME[family]);
     say(s);
 }
 static void to_instrument(uint32_t family)

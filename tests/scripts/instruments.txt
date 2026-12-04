@@ -1,30 +1,41 @@
-# Steinway, Kawai, Knight, violin, organ, orchestra, cello; C4, including sample loops.
-100 enc 6 5
-200 keys 128
-600 shot
-1400 keys 0
-1800 enc 1 1
-2000 keys 128
-2400 shot
-3200 keys 0
-3600 enc 1 1
-3800 keys 128
-4200 shot
-5000 keys 0
-5400 enc 6 1
-5600 keys 128
-6000 shot
-6800 keys 0
-7200 enc 6 1
-7400 keys 128
-7800 shot
-8600 keys 0
-9000 enc 6 1
-9200 keys 128
-9600 shot
-10400 keys 0
-10800 enc 6 -6
-11000 keys 128
-11400 shot
-12200 keys 0
-13000 end
+# All ten Plogue banks; C4, including sample loops.
+100 keys 128
+500 shot
+1900 keys 0
+2300 enc 6 1
+2400 keys 128
+2800 shot
+4200 keys 0
+4600 enc 6 1
+4700 keys 128
+5100 shot
+6500 keys 0
+6900 enc 6 1
+7000 keys 128
+7400 shot
+8800 keys 0
+9200 enc 1 1
+9300 keys 128
+9700 shot
+11100 keys 0
+11500 enc 6 1
+11600 keys 128
+12000 shot
+13400 keys 0
+13800 enc 1 1
+13900 keys 128
+14300 shot
+15700 keys 0
+16100 enc 6 1
+16200 keys 128
+16600 shot
+18000 keys 0
+18400 enc 6 1
+18500 keys 128
+18900 shot
+20300 keys 0
+20700 enc 1 1
+20800 keys 128
+21200 shot
+22600 keys 0
+23000 end

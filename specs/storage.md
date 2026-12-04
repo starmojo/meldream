@@ -28,9 +28,10 @@ the platform clears settings, blob sectors and slot headers when the owner diffe
 records with another magic are ignored and replaced only when Meldream saves to that area.
 The installer must state the reset before installation confirmation. No legacy data migration is provided.
 
-Only settings format 16 with the current parameter count and record size loads. Invalid parameter values
+Only settings format 17 with the current parameter count and record size loads. Invalid parameter values
 use defaults; invalid variants reset to the first variant; invalid pattern notes become empty cells.
-Versions 6-15 are rejected. Half-speed and the pattern must reset when no valid record loads.
+Versions 6-16 are rejected. The Plogue bank replacement resets all previous settings and the pattern;
+old sound indices and per-bank controls are not migrated. Half-speed and the pattern must reset when no valid record loads.
 Subsequent updates retain valid Meldream records.
 
 Browser settings use `meldream-emu-settings` and `meldream-emu-smk37-settings`.

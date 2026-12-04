@@ -25,30 +25,22 @@ complete source under the same licence too.
 | Terminus font 8x16 (ter-u16n), rendered into `firmware/gen/felucca_font.h` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
 | Terminus Bold 16, 20 and 24 px (Debian's console fonts), rendered into `firmware/gen/mel_fonts.h` by `tools/gen_mel_fonts.py` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
-| MEL's tapes: Taijiguy's (Bernie Kornowicz) Mellotron M400S samples, packed by `tools/gen_tapes.py` into `firmware/gen/mel_tapes.h` and so into every build; the originals (`tools/get_tapes.sh`, into the ignored `tapes/`) are not in this tree | his, not GPL: "free to use, but cannot be used in any commercial, for profit software" ([KVR, 2021](https://www.kvraudio.com/forum/viewtopic.php?t=561309)) | <http://leisureland.us> (via the Wayback Machine) |
-| MEL's piano: a Steinway B from Versilian Studios' VCSL (Sam Gossner), four keys as SLOOP cut them (its `assets/samples-cc0/PIANO`), packed by `tools/gen_tapes.py` into `firmware/gen/mel_tapes.h`; the originals (`tools/get_piano.sh`, into the ignored `tapes/`) are not in this tree | CC0 1.0 (public domain) | <https://github.com/sgossner/VCSL>, <https://github.com/isod89/sloop-fm1> |
+| Meldream's current sample banks: user-supplied FLAC files in `resources/Plogue/`, packed by `tools/gen_meldream_tapes.py` | No licence or redistribution grant was supplied with these files; the code licence does not grant rights to the recordings | Local `resources/Plogue/`; directory mapping in [sample banks](specs/instruments.md) |
 | MEL's reverbs (`firmware/src/mel_fx.c`, REVERB's TYPE): HALL, ported from Felucca's HALL (`firmware/src/fx.c`: its lines, diffusers, Paley matrix, drift and gains); PLATE, Jon Dattorro's plate ("Effect Design, Part 1", JAES 1997) after FoMni's (`firmware/src/dsp/omni.c`), in integers at 22.05 kHz | GPL-3.0 | Leo Kuroshita (Hügelton Instruments), [Felucca](https://github.com/hugelton/Felucca); Charles Vestal, [FoMni](https://github.com/charlesvestal/fm1-fomni) |
 | How the piano is made and played: SLOOP's `tools/gen_samples.py` ("piano"), `sampleio.py` and `firmware/src/eng_sample.c` with its LOFI KEYS preset, ported to `tools/gen_tapes.py` (`sloop_piano`) and `firmware/src/mel.c` (a kind 1 zone) | GPL-3.0 | Leo Kuroshita (Hügelton Instruments) and isod89, [SLOOP](https://github.com/isod89/sloop-fm1) |
 
 ## Meldream additions
 
-`tools/gen_meldream_tapes.py` adds CC0 recordings to `firmware/gen/mel_tapes.h`:
+The current firmware and emulator contain only the ten user-supplied Plogue banks described
+in [sample banks](specs/instruments.md). Their filenames and directory label identify the local
+source, not a verified author or licence. No licence document accompanied the supplied files.
+Confirm permission before distributing their originals or a firmware containing their audio.
+The earlier Taijiguy, Steinway, Kawai, Knight, violin, organ and orchestra recordings are no longer
+included in the generated sample header. Their historical acquisition scripts do not supply current banks.
 
-- KAWAI and KNIGHT: [VCSL](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e),
-  Versilian Studios / Sam Gossner, Grand Piano Kawai and Upright Piano Knight.
-- ORGAN: VCSL's Pipe Organ, Quiet manual III, recorded by Simon Dalzell / Ivy Audio, winter 2015–16.
-- VIOLIN: [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e),
-  Solo Violin / Arco Vib. The library credits Sam Gossner and Simon Dalzell for recording,
-  and Elan Hickler / Soundemote for sample cutting.
-- ORCHESTRA: a premix of VSCO 2 CE's Violin Section / susVib and Trumpet / sus.
-
-Both libraries publish their samples under CC0 1.0; see their pinned `LICENSE` files.
-Exact source paths, notes and processing are in the generator. The original FMEL-1 sample
-conditions above still apply to the inherited banks. SAX is re-encoded as block ADPCM to make room.
-The organ's owl sprite (`assets/sprites/organ_*.png`, source `assets/organ-sheet.png`) was generated
-with OpenAI image_gen for Meldream and prepared as four 88x80 frames with a shared palette.
-The prompt and reference paths are recorded in `assets/organ-sprites-prompt.txt`.
-The orchestra display combines the inherited sprites.
+The unused organ owl artwork (`assets/sprites/organ_*.png`, source `assets/organ-sheet.png`)
+was generated with OpenAI image_gen for Meldream and prepared as four 88x80 frames.
+Its prompt and references remain in `assets/organ-sprites-prompt.txt`.
 
 ## The drawings (inherited)
 

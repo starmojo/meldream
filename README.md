@@ -9,10 +9,11 @@ This is a development version. A successful emulator test does not certify a har
 
 ## Instruments and controls
 
-- **PRESETS**: FLUTE, CHOIR, CELLO, VIBES, SAX, PIANO, VIOLIN, ORGAN, ORCHESTRA.
-- **ALGORITHM**: the selected instrument's variant. PIANO offers STEINWAY, KAWAI (grand piano) and KNIGHT (upright piano).
+- **PRESETS**: FLUTE, CHOIR, CELLO, BRASS, STRINGS, WOODWIND, M300.
+- **ALGORITHM**: the selected instrument's variant: BRASS has GC3/MKII,
+  STRINGS has MKII VIOLINS/SECTION, and M300 has A/B.
 - **SELECT**: tempo, 40-240 BPM, on any page.
-- **HOME** on PLAY: cycle through instruments. The selected piano variant is remembered.
+- **HOME** on PLAY: cycle through instruments. The selected variant of each instrument is remembered.
 - **SEL / LAYER**: add a second instrument, with MIX, OCTAVE and DETUNE controls.
 - **LFO / LOFI**: WOW, FLUTTER, DRIVE, HISS; the WEAR page adds AGE, DROPOUT, DRIFT and CRUSH.
 - **FX**: VIBRATO, ECHO and REVERB. Hold LFO or FX for 0.6 seconds to bypass its section independently.
@@ -24,25 +25,24 @@ This is a development version. A successful emulator test does not certify a har
   SETTINGS (section buttons), KEYS or SYSTEM (OCT+/-, PLAY/REC, SAVE and HOLD).
   Active indicators keep their brightness. SMK-37 uses RGB pads instead of key lights;
   SYSTEM also includes bank and arrow buttons. Lighting saves automatically and defaults to off.
-- On SMK-37, K2 controls tempo and K3 selects the variant. The first six top pads select the original
-  instrument families; HOME (PATCH) reaches all nine. Bottom pads select a layer with its remembered variant.
+- On SMK-37, K2 controls tempo and K3 selects the variant. The first six top pads select the first six
+  instrument families; HOME (PATCH) also reaches M300. Bottom pads select a layer with its remembered variant.
   See [SMK-37 controls](SMK37.md).
 
-VIOLIN is a solo violin; ORGAN is a quiet pipe-organ registration. ORCHESTRA is a premixed violin section
-and trumpet (65/35), using one sample voice per note. The additional recordings are from VCSL and VSCO 2 CE
-(CC0); exact source revisions and paths are pinned in `tools/gen_meldream_tapes.py`.
-See [LICENSING.md](LICENSING.md) for all authors and sample conditions. Some inherited tapes prohibit
-commercial use; the code licence does not replace those conditions.
-
-Flash space is limited. SAX uses block ADPCM with a rebuilt loop. Each new bank has three root notes,
-about 0.7 seconds per root at 5512 Hz, looped; this limits bandwidth and realism.
-Samples and checkpoints occupy 469176 bytes. The JieLi build checks the final image and memory limits.
+The ten banks come exclusively from the user-supplied FLAC files in `resources/Plogue/`.
+The device and emulator share the same compact recordings: six roots per bank at 11025 Hz,
+block ADPCM, with crossfaded loops. Samples and checkpoints occupy 453600 bytes.
+This preserves the recorded pitches but limits bandwidth, duration and realism.
+See [sample banks](specs/instruments.md) for the mapping and regeneration process,
+and [LICENSING.md](LICENSING.md) for source and redistribution conditions.
+The JieLi build must check the final image and memory limits.
 
 ## Settings and installation
 
 Meldream uses its own package and storage identities. **The first installation over a previous firmware,
 including earlier Meldream development builds, starts with default settings and an empty pattern.**
-Previous settings are not migrated. Subsequent Meldream updates retain valid Meldream settings.
+The Plogue bank update also resets earlier Meldream settings and the pattern; the sound identities changed.
+Previous settings are not migrated. Subsequent updates retain valid settings in the new format.
 See [storage and package compatibility](specs/storage.md) for identifiers and reset behavior.
 
 Build packages locally or use this repository's release packages when available:
@@ -78,14 +78,13 @@ Serve the files over HTTP; do not open the HTML directly. This server is only re
 
 PLAY and LAYER show the emulator-only Tunnels preview; device graphics retain the instrument artwork.
 Each instrument has its own portal shape: FLUTE round arches, CHOIR pointed vaults, CELLO ovals,
-VIBES twisted rounded squares, SAX offset rings, PIANO a rectangular corridor, VIOLIN diamonds,
-ORGAN open arches and ORCHESTRA hexagons. Shape and muted colors transition between instruments;
-MIX blends both layers' geometry and palette.
+BRASS twisted rounded squares, STRINGS diamonds, WOODWIND rings and M300 hexagons.
+Shape and muted colors transition between instruments; MIX blends both layers' geometry and palette.
 
 Travel follows sounding pitch: C4 at OCTAVE 0 passes two portals per second; each octave doubles speed
 up to C6. Chords use the voice-level-weighted average pitch. Motion slows smoothly in silence.
-Nine index marks and the selected name appear on the left. The variant appears below:
-STEINWAY, KAWAI or KNIGHT for PIANO, ORIGINAL otherwise. Three marks indicate the piano selection.
+Seven index marks and the selected name appear on the left. The variant appears below:
+the recorded bank or variant. Two marks indicate the selection for BRASS, STRINGS and M300.
 LAYER keeps the second instrument's name at the upper right.
 
 The header reel rotates while notes sound and stops in silence. LENGTH > 8 SECONDS adds a thin remaining-tape
@@ -121,10 +120,16 @@ Protocol-only tests: `python tests/install_test.py`. Publication regression chec
 These checks use simulated devices or temporary directories, not a connected keyboard.
 
 Normal builds use the checked-in `firmware/gen/mel_tapes.h` and download no audio.
-To regenerate samples, install NumPy, fetch the original WAVs with `sh tools/get_tapes.sh` and
-`sh tools/get_piano.sh`, then run `python tools/gen_meldream_tapes.py`.
-Additional pinned sources are cached in ignored `tapes/meldream/`; original banks use `tapes/wav/`.
-Regeneration no longer downloads a generated header from another firmware repository.
+To regenerate samples, install NumPy and SoundFile and use the local resources:
+
+```sh
+python -m pip install numpy soundfile
+python tools/gen_meldream_tapes.py
+python tests/tapes_test.py
+```
+
+No network access or original WAV downloads are required. The FLAC sources stay unchanged;
+intermediate WAV files live in a temporary directory. The old download scripts are not part of this pipeline.
 
 ## Project map
 

@@ -21,7 +21,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   const screenPixel = (x, y) => new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240)[y * 240 + x];
   const rgb565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
   const navigationSelection = selected => {
-    for (let family = 0; family < 9; family++) {
+    for (let family = 0; family < 7; family++) {
       assert.equal(screenPixel(5, 24 + 24 + family * 8), family === selected
         ? rgb565(171, 137, 204) : rgb565(48, 40, 65), "the instrument index must follow PRESETS/HOME");
     }
@@ -36,34 +36,34 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
       "header and parameter panel must share the tunnel's dark theme");
   }
   const signatures = new Set();
-  for (let family = 0; family < 9; family++) {
+  for (let family = 0; family < 7; family++) {
     advance(1800);
     navigationSelection(family);
     const pixels = art();
     const colourful = pixels.filter(c => Math.max(c >> 11, (c >> 6) & 31, c & 31) > 10);
     assert.ok(colourful.length > pixels.length / 100, "every instrument needs visible tunnel outlines");
     signatures.add(Array.from(pixels).reduce((sum, c) => sum + c, 0));
-    if (family === 5) {
+    if ([3, 4, 6].includes(family)) {
       const subtitle = () => {
         const fb = new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240);
         return fb.slice(240 * (24 + 104), 240 * (24 + 120))
-          .filter((_, index) => index % 240 >= 104 && index % 240 < 136);
+          .filter((_, index) => index % 240 >= 72 && index % 240 < 168);
       };
       const labels = new Set();
-      for (let variant = 0; variant < 3; variant++) {
+      for (let variant = 0; variant < 2; variant++) {
         if (variant) { ex.web_enc(board ? 2 : 1, 1); advance(1000); }
-        navigationSelection(5);
-        for (let index = 0; index < 3; index++) {
-          assert.equal(screenPixel(111 + index * 7, 24 + 122), index === variant
+        navigationSelection(family);
+        for (let index = 0; index < 2; index++) {
+          assert.equal(screenPixel(115 + index * 7, 24 + 122), index === variant
             ? rgb565(171, 137, 204) : rgb565(48, 40, 65), "variant markers must follow ALGORITHM");
         }
         labels.add(Array.from(subtitle()).join(","));
       }
-      assert.equal(labels.size, 3, "all three piano variants must show a different subtitle");
+      assert.equal(labels.size, 2, "both variants must show a different subtitle");
     }
     press(board ? 12 : 8);
   }
-  assert.equal(signatures.size, 9, "instrument appearances must differ");
+  assert.equal(signatures.size, 7, "instrument appearances must differ");
   if (!board) {
     ex.web_enc(6, 1); advance(100); navigationSelection(1);
     ex.web_enc(6, -1); advance(100); navigationSelection(0);
@@ -109,7 +109,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   ex.web_midi(0x80, 60, 0); advance(4000);
   assert.ok(ex.web_settings_len() > 0, "settings seed must be saved after notes release");
   const outlines = new Set();
-  for (const bank of [0, 1, 2, 3, 4, 5, 8, 9, 10]) {
+  for (const bank of [0, 1, 2, 3, 5, 7, 8]) {
     const { instance: { exports: preview } } = await WebAssembly.instantiate(await readFile(path), {});
     const settings = new Uint8Array(ex.memory.buffer, ex.web_settings(), ex.web_settings_len()).slice();
     const values = new DataView(settings.buffer);
@@ -125,6 +125,6 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     assert.ok(pixels.every(c => (c >> 11) < 25 && ((c >> 5) & 63) < 50 && (c & 31) < 25),
       "tunnel artwork must stay below bright white regardless of instrument");
   }
-  assert.equal(outlines.size, 9, "all nine instruments need different geometry at the same moment, independent of colour");
-  console.log(`${path}: instrument index, variant subtitles, nine contours, muted colours, pitch-driven travel, layer mix and audio: OK`);
+  assert.equal(outlines.size, 7, "all seven instruments need different geometry at the same moment, independent of colour");
+  console.log(`${path}: instrument index, variant subtitles, seven contours, muted colours, pitch-driven travel, layer mix and audio: OK`);
 }

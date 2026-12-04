@@ -3,7 +3,7 @@
 static void tunnel_point(uint32_t family, uint32_t point, int32_t *x, int32_t *y)
 {
     uint32_t phase = point * (0xFFFFFFFFu / 36u);
-    if (family == 0u || family == 1u || family == 7u) {
+    if (family == 0u || family == 1u) {
         if (point < 18u) {
             uint32_t arc = 0x80000000u + point * (0x80000000u / 18u);
             *x = cs(arc, 1024);
@@ -23,17 +23,17 @@ static void tunnel_point(uint32_t family, uint32_t point, int32_t *x, int32_t *y
         uint32_t corner = point / 9u, arc = corner * 0x40000000u + (point % 9u) * 0x08000000u;
         *x = (corner == 0u || corner == 3u ? 704 : -704) + cs(arc, 320);
         *y = (corner < 2u ? 704 : -704) + sn(arc, 320);
-    } else if (family == 5u || family == 6u || family == 8u) {
-        uint32_t sides = family == 8u ? 6u : 4u, steps = 36u / sides;
+    } else if (family == 4u || family == 6u) {
+        uint32_t sides = family == 6u ? 6u : 4u, steps = 36u / sides;
         uint32_t corner = point / steps, fraction = point % steps;
         uint32_t angle = corner * (0xFFFFFFFFu / sides), next = angle + (0xFFFFFFFFu / sides);
         int32_t x0 = cs(angle, 1024), y0 = sn(angle, 1024);
         *x = x0 + (cs(next, 1024) - x0) * (int32_t)fraction / (int32_t)steps;
         *y = y0 + (sn(next, 1024) - y0) * (int32_t)fraction / (int32_t)steps;
-        if (family == 5u) {
+        if (family == 4u) {
             int32_t a = *x, b = *y;
             *x = a - b; *y = (a + b) * 3 / 4;
-        } else if (family == 6u) *y = *y * 5 / 4;
+        }
     } else {
         *x = cs(phase, family == 2u ? 768 : 1024);
         *y = sn(phase, family == 2u ? 1280 : 1024);
@@ -46,17 +46,16 @@ static void stage_tunnel(void)
         {{122, 171, 180}, {155, 139, 184}},   /* flute */
         {{163, 143, 184}, {184, 151, 171}},   /* choir */
         {{168, 117, 148}, {181, 151, 128}},   /* cello */
-        {{122, 151, 185}, {151, 177, 167}},   /* vibes */
-        {{185, 163, 129}, {127, 157, 174}},   /* sax */
-        {{188, 177, 149}, {151, 145, 182}},   /* Steinway */
-        {{163, 177, 161}, {125, 164, 180}},   /* Kawai */
-        {{183, 153, 133}, {172, 136, 161}},   /* Knight */
-        {{181, 139, 167}, {189, 164, 146}},   /* violin */
-        {{145, 136, 184}, {121, 171, 166}},   /* organ */
-        {{185, 162, 136}, {163, 143, 184}},   /* orchestra */
+        {{185, 163, 129}, {127, 157, 174}},   /* GC3 brass */
+        {{183, 153, 133}, {172, 136, 161}},   /* MkII brass */
+        {{181, 139, 167}, {189, 164, 146}},   /* MkII violins */
+        {{163, 177, 161}, {125, 164, 180}},   /* string section */
+        {{145, 136, 184}, {121, 171, 166}},   /* woodwind */
+        {{188, 177, 149}, {151, 145, 182}},   /* M300 A */
+        {{185, 162, 136}, {163, 143, 184}},   /* M300 B */
     };
-    static const int32_t TWIST[NINSTRUMENTS] = {0, 0, 0x00800000, 0x05500000, 0, 0, 0x01200000, 0, -0x02800000};
-    static const int32_t TILT[NINSTRUMENTS] = {0, 0, 0x02000000, 0x14000000, 0, 0, 0x03000000, 0, 0x10000000};
+    static const int32_t TWIST[NINSTRUMENTS] = {0, 0, 0x00800000, 0x05500000, 0x01200000, 0, -0x02800000};
+    static const int32_t TILT[NINSTRUMENTS] = {0, 0, 0x02000000, 0x14000000, 0x03000000, 0, 0x10000000};
     static int32_t pigment[2][3];
     static int32_t contour[36][2], twist, tilt, opening, centre_x = 120 * 256;
     static uint32_t started;
@@ -170,7 +169,7 @@ static void stage_tunnel(void)
     }
     {
         int32_t y = 24 + (int32_t)family * 8;
-        const char *type = family == 5u ? PIANO_VARIANT[snd - INST_FIRST[family]] : "ORIGINAL";
+        const char *type = INST_VARIANT[snd];
         rrect(15, y - 8, tw(&F16, INST_NAME[family]) + 5, 18, 3, C_BODY);
         tx(17, y - 7, &F16, INST_NAME[family], C_INK);
         if (PV(P_LEN)) {

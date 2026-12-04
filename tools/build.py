@@ -7,7 +7,7 @@
 
 Outputs in build/: mel.bin (app), loader/ota.bin (update loader),
 meldream.fwsc (package). See README.md for the toolchain and the SDK. The tapes
-(firmware/gen/mel_tapes.h, in the tree) come from tools/gen_tapes.py and tapes/wav/ (tools/get_tapes.sh).
+(firmware/gen/mel_tapes.h, in the tree) come from tools/gen_meldream_tapes.py and resources/Plogue/.
 
 --board smk37 (or BOARD=smk37) builds for the M-Vave SMK-37 (docs/SMK37.md): -DBOARD_SMK37=1 for the app and the
 loader, identity SMK-37 Pro_735001, the SMK flash layout (fm1pkg_make.py, app slot
@@ -168,8 +168,8 @@ def build_loader():
 # ---- app
 
 def build_app():
-    if not (FW / "gen" / "mel_tapes.h").exists():   # (in the tree: tools/gen_tapes.py makes it again)
-        raise SystemExit("firmware/gen/mel_tapes.h missing: tools/get_tapes.sh, then tools/gen_tapes.py firmware/gen/mel_tapes.h")
+    if not (FW / "gen" / "mel_tapes.h").exists():   # (in the tree: regenerate from local Plogue resources)
+        raise SystemExit("firmware/gen/mel_tapes.h missing: run python tools/gen_meldream_tapes.py")
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ifirmware/gen", "-Ibuild/gen",
              f'-DFELUCCA_ID="{PRODUCT}"',
              f'-DAPP_VER="{VERSION or "0.0"}"']

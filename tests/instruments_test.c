@@ -27,10 +27,10 @@ int main(void)
     }
 #endif
     app_init();
-    assert(MEL_NSETS == 11u);
+    assert(MEL_NSETS == 10u);
     {
         uint64_t settings, system, keys;
-        assert(sizeof set == 262u && PV(P_BRIGHT) == 0);
+        assert(sizeof set == 252u && PV(P_BRIGHT) == 0);
         go_group(G_SETUP); go_group(G_SETUP); go_group(G_SETUP);
         assert(page == PG_LIGHTS);
         rotate(ENC_KNOB1, 50);
@@ -62,73 +62,64 @@ int main(void)
         assert(PV(P_BRIGHT) == 0 && PV(P_LIGHTS) == LIGHT_ALL);
         page = PG_PLAY;
     }
-    {
-        uint8_t idle[88u * 80u], playing[88u * 80u];
-        assert(SPR_ORGAN.w == 88u && SPR_ORGAN.h == 80u && SPR_ORGAN.nframes == 4u);
-        spr_unpack(&SPR_ORGAN, 0, idle);
-        for (i = 1; i < 4u; i++) {
-            uint32_t opaque = 0;
-            spr_unpack(&SPR_ORGAN, i, playing);
-            assert(memcmp(idle, playing, sizeof idle) != 0);
-            for (k = 0; k < sizeof playing; k++)
-                if (playing[k] & 15u) opaque++;
-            assert(opaque > 1000u && opaque < sizeof playing);
-        }
+    for (i = 0; i < NINSTRUMENTS; i++) {
+        uint32_t first = INST_FIRST[i], last = first + INST_COUNT[i] - 1u;
+        to_instrument(i);
+        rotate(ENC_ALGORITHM, -100);
+        assert(PV(P_SOUND) == (int32_t)first);
+        rotate(ENC_ALGORITHM, 100);
+        assert(PV(P_SOUND) == (int32_t)last && PV(P_BPM) == 90);
+        rotate(ENC_ALGORITHM, 1);
+        assert(PV(P_SOUND) == (int32_t)last);
+        to_instrument((i + 1u) % NINSTRUMENTS);
+        to_instrument(i);
+        assert(PV(P_SOUND) == (int32_t)last);
     }
-    to_instrument(5);
-    rotate(ENC_ALGORITHM, 1);
-    assert(PV(P_SOUND) == 6 && PV(P_BPM) == 90);
-    rotate(ENC_ALGORITHM, 1);
-    assert(PV(P_SOUND) == 7);
-    rotate(ENC_ALGORITHM, 100);
-    assert(PV(P_SOUND) == 7);
-    rotate(ENC_ALGORITHM, -100);
-    assert(PV(P_SOUND) == 5);
-    rotate(ENC_ALGORITHM, 1);
+    to_instrument(3);
 #if !BOARD_SMK37
     rotate(ENC_PRESETS, 1);
-    assert(PV(P_SOUND) == 8);                  /* skip the other piano variants */
+    assert(PV(P_SOUND) == 6);                  /* skip the other brass variant */
     rotate(ENC_PRESETS, -1);
-    assert(PV(P_SOUND) == 6);                  /* remember Kawai */
+    assert(PV(P_SOUND) == 4);                  /* remember MkII brass */
     rotate(ENC_PRESETS, 100);
-    assert(PV(P_SOUND) == 10);
+    assert(PV(P_SOUND) == 9);
     rotate(ENC_PRESETS, -100);
     assert(PV(P_SOUND) == 0);
+#else
+    to_instrument(2);
+    host_qput(0, 3 << 8 | 100);
+    smk_pads();
+    assert(PV(P_SOUND) == 4);
+    host_qput(0, 11 << 8 | 100);
+    smk_pads();
+    assert(PV(P_BSND) == 5);                   /* layer recalls the same brass variant */
+    smk_leds();
+    assert(padled_rgb[3] != 0 && padled_rgb[11] != 0);
+    fm1_ms += 200u;
+    host_qput(0, 11 << 8 | 100);
+    smk_pads();
+    assert(PV(P_BSND) == 0);
 #endif
     to_instrument(2);
-    rotate(ENC_ALGORITHM, 100);
-    assert(PV(P_SOUND) == 2 && PV(P_BPM) == 90);
     rotate(ENC_SELECT, 1);
     assert(PV(P_BPM) == 91 && PV(P_SOUND) == 2);
     rotate(ENC_SELECT, -1000);
     assert(PV(P_BPM) == 40);
     rotate(ENC_SELECT, 1000);
     assert(PV(P_BPM) == 240);
-    to_instrument(5);
-    assert(PV(P_SOUND) == 6);
-#if BOARD_SMK37
-    to_instrument(2);
-    host_qput(0, 5 << 8 | 100);
-    smk_pads();
-    assert(PV(P_SOUND) == 6);                  /* piano pad recalls the selected variant */
-    host_qput(0, 13 << 8 | 100);
-    smk_pads();
-    assert(PV(P_BSND) == 7);
-    smk_leds();
-    assert(padled_rgb[5] != 0 && padled_rgb[13] != 0);
-#endif
+    to_instrument(3);
     set.p[P_TONE] = 45;
     play_keep();
     settings_save(&set, sizeof set);
     memset(&set, 0, sizeof set);
     app_init();
-    assert(PV(P_SOUND) == 6 && PV(P_TONE) == 45 && set.variant[5] == 1);
-    set.variant[5] = 255;
+    assert(PV(P_SOUND) == 4 && PV(P_TONE) == 45 && set.variant[3] == 1);
+    set.variant[3] = 255;
     set.p[P_SOUND] = 0;
     settings_save(&set, sizeof set);
     app_init();
-    to_instrument(5);
-    assert(PV(P_SOUND) == 5);                  /* reject corrupt stored variants */
+    to_instrument(3);
+    assert(PV(P_SOUND) == 3);                  /* reject corrupt stored variants */
     {
         mel_set_t invalid = set;
         invalid.p[P_SOUND] = 5;
@@ -156,6 +147,20 @@ int main(void)
         host_edges = 1u << BTN_HOME;
         buttons();
         assert(sound_family((uint32_t)PV(P_SOUND)) == i % NINSTRUMENTS);
+    }
+    assert(sizeof MEL_DATA + sizeof MEL_CKS <= 460000u);
+    for (i = 0; i < MEL_NSETS; i++) {
+        uint32_t z0 = MEL_SET_Z0[i], nz = MEL_SET_NZ[i];
+        assert(nz == 6u && MEL_ZONE[z0].lo == 0u && MEL_ZONE[z0 + nz - 1u].hi == 127u);
+        for (k = 0; k < nz; k++) {
+            assert(MEL_ZONE[z0 + k].root == 46u + k * 6u);
+            if (k) assert(MEL_ZONE[z0 + k - 1u].hi + 1u == MEL_ZONE[z0 + k].lo);
+        }
+        set_param(P_BSND, (int32_t)i + 1);
+        assert(PV(P_BSND) == (int32_t)i + 1);
+        set.p[P_SOUND] = (int16_t)i;
+        cv_begin(240, 124, C_BODY);
+        stage_sounds();
     }
     for (i = 0; i < MEL_NZONES; i++) {
         head_t h = {0};

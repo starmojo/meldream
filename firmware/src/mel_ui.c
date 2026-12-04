@@ -263,52 +263,15 @@ static void spr_cello(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)
 {
     spr_pix(&SPR_CELLO, lv ? 1u + t / 250u % 3u : 0u, cx, cy, s, 15);   /* (silent: the bow up; 250 ms a frame) */
 }
-static void spr_vibes(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a rabbit at the vibraphone
-                                                                                     * (drawn), its mallets going */
-{
-    static const uint8_t F[4] = {2, 1, 3, 1};   /* playing: one mallet, both down, the other, both down (150 ms each) */
-    spr_pix(&SPR_VIBES, lv ? F[t / 150u % 4u] : 0u, cx, cy, s, 15);   /* (silent: the mallets up) */
-}
-static void spr_piano(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a frog at an upright piano
-                                                                                     * (drawn), its hands going */
-{
-    static const uint8_t F[4] = {1, 2, 3, 2};   /* playing: the hands up the keys and back (200 ms each) */
-    spr_pix(&SPR_PIANO, lv ? F[t / 200u % 4u] : 0u, cx, cy, s, 15);   /* (silent: hands in its lap) */
-}
-static void spr_organ(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)
-{
-    static const uint8_t F[4] = {1, 2, 3, 2};
-    spr_pix(&SPR_ORGAN, lv ? F[t / 180u % 4u] : 0u, cx, cy, s, 15);
-}
-static void spr_sax(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a bear with a saxophone
-                                                                                   * (drawn), moving with the notes */
-{
-    uint32_t f = n_hit & 1u ? 1u : 2u, v, dt = fm1_ms - t_hit;   /* every other note: the sax low, half up */
-    (void)t;
-    for (v = 0; v < NV && !voice[v].gate; v++)
-        ;
-    if (!lv) f = 0u;                            /* silent: the sax down */
-    else if (v < NV && dt >= (f == 1u ? 250u : 0u))   /* a note held: rising, half up at 250 ms, all of it at 600 */
-        f = dt >= (f == 1u ? 600u : 500u) ? 3u : 2u;
-    spr_pix(&SPR_SAX, f, cx, cy, s, 15);
-}
 #undef S
-static void spr_sound(const char *nm, int32_t cx, int32_t cy, int32_t sc, uint32_t t, int32_t lv)   /* a sound's
-                                                         * drawing, by its name, centred on cx cy, sc/256 of its size */
+static void spr_sound(uint32_t sound, int32_t cx, int32_t cy, int32_t sc, uint32_t t, int32_t lv)
 {
-    if (nm[0] == 'F') spr_flute(cx, cy, sc, t, lv);
-    else if (nm[0] == 'C' && nm[1] == 'H') spr_choir(cx, cy, sc, t, lv);
-    else if (nm[0] == 'V' && nm[2] == 'B') spr_vibes(cx, cy, sc, t, lv);
-    else if (nm[0] == 'V') spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
-    else if (nm[0] == 'P') spr_piano(cx, cy, sc, t, lv);
-    else if (nm[0] == 'K') spr_piano(cx, cy, sc, t, lv);
-    else if (nm[0] == 'O' && nm[1] == 'R' && nm[2] == 'G') spr_organ(cx, cy, sc, t, lv);
-    else if (nm[0] == 'O') {
-        spr_violins(cx - 16 * sc / 256, cy, sc * 3 / 4, t, lv);
-        spr_sax(cx + 18 * sc / 256, cy, sc * 3 / 4, t, lv);
-    }
-    else if (nm[0] == 'C') spr_cello(cx, cy, sc, t, lv);
-    else if (nm[0] == 'S') spr_sax(cx, cy, sc, t, lv);
+    uint32_t family = sound_family(sound);
+    if (family == 0u) spr_flute(cx, cy, sc, t, lv);
+    else if (family == 1u) spr_choir(cx, cy, sc, t, lv);
+    else if (family == 2u) spr_cello(cx, cy, sc, t, lv);
+    else if (family == 4u) spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
+    else spr_pix(&SPR_TAPE, lv ? 2u + t / 400u % 6u : 0u, cx, cy, sc, 0);
 }
 
 /* ---- the body's top */
@@ -423,14 +386,14 @@ static void stage_play(void)                    /* the sound (and the layer), th
 {
     uint32_t snd = (uint32_t)PV(P_SOUND), ly = (uint32_t)PV(P_BSND), k, t = spr_lv() ? spr_t() : 0u;
     if (ly) {                                   /* (two fit beside the selector at their size; one, half as big again) */
-        spr_sound(MEL_SET_NAME[snd], 104, 50, 256, t, spr_lv());
-        spr_sound(MEL_SET_NAME[ly - 1u], 192, 50, 256, t + 400u, spr_lv());
-        tx_c(44, 100, &F16, MEL_SET_NAME[ly - 1u], C_LAMPT);
+        spr_sound(snd, 104, 50, 256, t, spr_lv());
+        spr_sound(ly - 1u, 192, 50, 256, t + 400u, spr_lv());
+        tx_c(44, 100, &F16, INST_NAME[sound_family(ly - 1u)], C_LAMPT);
     } else
-        spr_sound(MEL_SET_NAME[snd], 150, 54, 384, t, spr_lv());
+        spr_sound(snd, 150, 54, 384, t, spr_lv());
     tx_c(44, 86, &F16, INST_NAME[sound_family(snd)], C_INK);
-    if (sound_family(snd) == 5u)
-        tx_c(44, 106, &F16, PIANO_VARIANT[snd - INST_FIRST[5]], C_INK2);
+    if (INST_COUNT[sound_family(snd)] > 1u)
+        tx_c(44, 106, &F16, INST_VARIANT[snd], C_INK2);
     for (k = 0; k < NINSTRUMENTS; k++) {
         uint32_t ph = sel_angle(INST_FIRST[k]);
         thick(34 + sn(ph, 23), 44 - cs(ph, 23), 34 + sn(ph, 28), 44 - cs(ph, 28), 2,
@@ -455,10 +418,10 @@ static void stage_layer(void)                   /* LAYER: the sound and the laye
     int32_t mix = PV(P_BMIX), x, sa = ly ? 192 + (128 * p_ga >> 15) : 320, sb = 192 + (128 * p_gb >> 15);
     /* (as big as each is in the MIX, standing on the names: whole, a quarter bigger, .. three quarters of that;
      * the one not heard, still) */
-    spr_sound(MEL_SET_NAME[snd], 62, 88 - (80 * sa >> 8) / 2, sa, t, ly && !p_ga ? 0 : spr_lv());
+    spr_sound(snd, 62, 88 - (80 * sa >> 8) / 2, sa, t, ly && !p_ga ? 0 : spr_lv());
     tx_c(62, 86, &F16, MEL_SET_NAME[snd], C_INK);
     if (ly) {
-        spr_sound(MEL_SET_NAME[ly - 1u], 178, 88 - (80 * sb >> 8) / 2, sb, t + 400u, p_gb ? spr_lv() : 0);
+        spr_sound(ly - 1u, 178, 88 - (80 * sb >> 8) / 2, sb, t + 400u, p_gb ? spr_lv() : 0);
         tx_c(178, 86, &F16, MEL_SET_NAME[ly - 1u], C_LAMPT);
     } else {
         rrect(140, 10, 76, 50, 6, C_BODY2);
@@ -650,7 +613,9 @@ static void stage_sounds(void)                  /* SOUNDS: every sound's PLAY, t
         int32_t y = 31 + (int32_t)(k - first) * 15;
         uint16_t c = k == snd ? C_INK : own ? C_INK2 : C_BODY2;
         if (k == snd) rrect(2, y + 4, 6, 8, 3, C_LAMP);
-        s[0] = (char)('A' + sound_family(k)); s[1] = ' '; put(s + 2, k == 10u ? "ORCH" : MEL_SET_NAME[k]);
+        s[0] = (char)('A' + sound_family(k)); s[1] = ' ';
+        for (i = 0; i < 7u && MEL_SET_NAME[k][i]; i++) s[i + 2u] = MEL_SET_NAME[k][i];
+        s[i + 2u] = 0;
         tx(12, y, &F16, s, c);
         for (i = 0; i < NPLAY; i++) {           /* (the one playing: the knobs as they are) */
             int32_t v = k == snd || !own ? PV(P_TONE + i) : set.play[k][i];

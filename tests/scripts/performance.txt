@@ -1,0 +1,26 @@
+# FM-1: EDIT pages and all four momentary effects, with screenshots and isolated host audio.
+100 keys 128
+200 hold 6 20
+300 shot
+400 hold 6 20
+500 shot
+600 hold 6 20
+700 shot
+800 btndown 5
+810 btndown 6
+830 btnup 6
+850 btnup 5
+1000 shot
+1100 hold 5 500
+1300 shot
+1700 enc 2 1
+1800 hold 5 500
+2000 shot
+2400 enc 2 1
+2500 hold 5 500
+2700 shot
+3100 enc 2 1
+3200 hold 5 500
+3400 shot
+3900 keys 0
+4500 end

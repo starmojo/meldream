@@ -34,6 +34,11 @@ Versions 6-16 are rejected. The Plogue bank replacement resets all previous sett
 old sound indices and per-bank controls are not migrated. Half-speed and the pattern must reset when no valid record loads.
 Subsequent updates retain valid Meldream records.
 
+The performance effect selector reuses parameter slot 35, formerly TUNE, which the
+previous firmware forced to zero on every load. Values 0-3 select REVERSE, TREMOLO,
+STUTTER and GLITCH; invalid values use REVERSE. Format 17 and the 252-byte record
+layout remain unchanged, preserving settings and patterns. A running effect is not saved.
+
 Browser settings use `meldream-emu-settings` and `meldream-emu-smk37-settings`.
 The browser does not import the previous firmware's keys or delete them. The master level, language and
 board preference also use the `meldream-` prefix.

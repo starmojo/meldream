@@ -264,10 +264,10 @@ static void smk_leds(void)
     if (host_dump_req) {                        /* (tests/host.c: a shot) */
         host_dump_req = 0;
         printf("%6u ms  state page=%u sound=%d layer=%d bmix=%d tone=%d pitch=%d atk=%d rel=%d bpm=%d oct=%d hold=%u half=%u solo=%u"
-               " lofi=%d fx=%d vol=%u bend=%d mod=%d pedal=%u undo=%d arp=%u play=%u rec=%u bylofi=%u byfx=%u spk=%d"
+               " lofi=%d fx=%d vol=%u bend=%d mod=%d pedal=%u undo=%d arp=%u play=%u rec=%u perf=%u byfx=%u spk=%d"
                " leds=%05X\n", fm1_ms, page, PV(P_SOUND), PV(P_BSND), PV(P_BMIX), PV(P_TONE), PV(P_PITCH), PV(P_ATK), PV(P_REL), PV(P_BPM),
                PV(P_OCT), hold, set.half, smk_solo, f_lofi_amt, f_fx_amt, fm1_in.fader[3], p_bend16, p_mod, pedal, undo_pid,
-               arp_on, seq_play, seq_rec, by_lofi, by_fx, PV(P_SPK), (uint32_t)(host_leds & 0x3FFFFu));
+               arp_on, seq_play, seq_rec, (uint32_t)f_perf, by_fx, PV(P_SPK), (uint32_t)(host_leds & 0x3FFFFu));
     }
 #endif
 }

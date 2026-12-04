@@ -15,9 +15,13 @@ This is a development version. A successful emulator test does not certify a har
 - **SELECT**: tempo, 40-240 BPM, on any page.
 - **HOME** on PLAY: cycle through instruments. The selected variant of each instrument is remembered.
 - **SEL / LAYER**: add a second instrument, with MIX, OCTAVE and DETUNE controls.
-- **LFO / LOFI**: WOW, FLUTTER, DRIVE, HISS; the WEAR page adds AGE, DROPOUT, DRIFT and CRUSH.
-- **FX**: VIBRATO, ECHO and REVERB. Hold LFO or FX for 0.6 seconds to bypass its section independently.
-- **EDIT / EQ**: speaker EQ. Hold to switch to FLAT; hold again soon to restore the previous setting.
+- **EDIT**: cycle through TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH)
+  and EQ (SPEAKER). On EQ, hold for 0.6 seconds to switch to FLAT; hold again within five seconds to restore it.
+- **LFO**: hold to apply REVERSE, TREMOLO, STUTTER or GLITCH immediately; release to stop.
+  **LFO + EDIT** opens the selector; KNOB 1 chooses the effect. Release both buttons before playing the effect.
+  Reverse loops a captured fragment of up to 186 ms; stutter and glitch also use this shared capture.
+  See [performance effects](specs/effects.md) for timing and capture limits.
+- **FX**: VIBRATO, ECHO and REVERB. Hold FX for 0.6 seconds to bypass the pedals with echo/reverb trails.
 - **ENV / HOLD**: latch notes; hold for 0.6 seconds to toggle half speed.
 - **ARP**: arpeggiator; **SEQ**: 16 steps with up to four notes per step. PLAY starts or stops; REC records.
   Hold REC for one second to clear the pattern. SEL inserts a rest during stopped step recording.
@@ -74,6 +78,7 @@ Open http://localhost:8790/ and press **Switch on** to enable sound.
 The SMK-37 emulator is at http://localhost:8790/smk37.html.
 Play with the mouse or computer keyboard. Turn knobs by dragging or scrolling:
 PRESETS chooses the instrument, ALGORITHM its variant and SELECT the tempo.
+On both emulators, hold **7** for LFO, press **5** for EDIT, or hold **7 + 5** for the effect selector.
 Serve the files over HTTP; do not open the HTML directly. This server is only reachable on your computer.
 
 PLAY and LAYER show the emulator-only Tunnels preview; device graphics retain the instrument artwork.
@@ -96,7 +101,7 @@ Browser settings are local to the browser and board, under Meldream-specific key
 Rebuild WASM after firmware changes. Run all browser checks with:
 
 ```sh
-node --test tests/web_settings_test.mjs tests/web_fx_icons_test.mjs tests/web_tape_ui_test.mjs tests/web_tunnel_test.mjs tests/web_installer_test.mjs
+node --test tests/web_settings_test.mjs tests/web_fx_icons_test.mjs tests/web_tape_ui_test.mjs tests/web_tunnel_test.mjs tests/web_performance_test.mjs tests/web_installer_test.mjs
 ```
 
 ## Firmware build and checks
@@ -114,6 +119,7 @@ BOARD=smk37 MODEL=mke sh build.sh
 
 Add `--release X.Y` for a release package. Every board keeps its fixed Meldream identity; version text is separate.
 Run `sh tests/run_host.sh` with a host C compiler for simulated audio and screens.
+Use `sh tests/run_host.sh tests/scripts/performance.txt` for EDIT pages and all four LFO effects (FM-1).
 After building all packages (FM-1 last), run `sh tests/run_tests.sh`.
 Protocol-only tests: `python tests/install_test.py`. Publication regression checks:
 `python tests/publish_web_test.py`. Build identity checks: `python tests/build_identity_test.py`.

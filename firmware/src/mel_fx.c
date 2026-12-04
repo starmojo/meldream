@@ -20,9 +20,8 @@
  *                        LOWCUT turned over: 12 dB/oct ~5 kHz (the tapes end at 5.5 kHz: above, the hiss and the
  *                        steps of CRUSH and of the tapes' own 11 kHz)
  *   and last a soft limiter, so nothing ever clips hard.
- * Two bypasses, each on its own (a long press of the section's button): LFO takes the tape (LOFI) out, leaving the
- * M400's TONE, a steady motor and keys in tune; FX takes the pedals out, the echo and the reverb ringing out
- * (trails). Each fades in ~6 ms. The EQ stays.
+ * LFO's momentary performance effect follows the tape, before the pedals. FX bypass takes the pedals out,
+ * the echo and the reverb ringing out (trails), fading in ~6 ms. The EQ stays.
  * Integers only. The main loop sets the f_ values (apply()); the screen reads the fxv_ values. */
 
 static volatile int32_t f_wow, f_flut, f_sat, f_hiss, f_age, f_drop, f_crush, f_tone;
@@ -30,7 +29,7 @@ static volatile int32_t f_vinc, f_vdep, f_vtone, f_vmix, f_vdk;   /* (f_vdk: DEP
 static volatile int32_t f_etime, f_efb, f_etone, f_emix;
 static volatile int32_t f_rfb, f_rdamp, f_rtype, f_rmix;
 static volatile int16_t f_hg[8];                /* HALL: its lines' gains (Q14), for SIZE (rv_hall_gains) */
-static volatile int32_t f_spk, f_by_lofi, f_by_fx;   /* f_spk: the EQ, 0 FLAT, 1 LOWCUT, 2 BASS+, 3 HIGHCUT */
+static volatile int32_t f_spk, f_by_fx;          /* f_spk: the EQ, 0 FLAT, 1 LOWCUT, 2 BASS+, 3 HIGHCUT */
 static volatile int32_t f_lofi_amt = 32767, f_fx_amt = 32767;   /* how much LOFI and FX, 0 .. 32767 (the SMK's faders) */
 static int32_t lofi_bp, fx_bp;                  /* ISR: how bypassed, 0 (all in) .. 32767 (all out), ramped */
 #define GATE_LV 16                              /* the silence gate: nothing plays and the output has stayed within */
@@ -51,6 +50,70 @@ static volatile uint32_t fxv_vib;               /* the vibrato's phase */
 #define ECHO_N 44100u                           /* 1 s */
 static int32_t vib_buf[VIB_N];
 static int16_t echo_buf[ECHO_N] __attribute__((section(".pool")));
+
+/* ---- momentary performance effects: one frozen mono history, no allocation in the ISR */
+#define PERF_N 8192u                            /* shortcut: 186 ms at 44.1 kHz; increase only after checking pool headroom */
+static int16_t perf_buf[PERF_N] __attribute__((section(".pool")));
+static volatile uint32_t f_perf, f_perf_period = 7350u, f_perf_inc = 292174u;   /* 0 off; 1 reverse, 2 tremolo, 3 stutter, 4 glitch */
+static volatile uint32_t fxv_perf;              /* ISR -> UI: playback position, Q16 */
+static uint32_t perf_w, perf_have, perf_mode, perf_pos, perf_len, perf_start, perf_phase, perf_left, perf_fade;
+static uint32_t perf_rng = 0x735001u;
+static int32_t perf_from, perf_last, perf_dir = 1, perf_mute;
+
+static int32_t perf_run(int32_t x, uint32_t mode, uint32_t period)
+{
+    int32_t y = x;
+    uint32_t wrap = 0;
+    if (mode != perf_mode) {
+        perf_mode = mode;
+        perf_pos = perf_left = 0;
+        perf_phase = 0x40000000u;               /* tremolo starts at full level */
+        perf_len = mode == 1u ? perf_have : period < perf_have ? period : perf_have;
+        perf_start = (perf_w + PERF_N - perf_len) & (PERF_N - 1u);
+        perf_from = perf_last;
+        perf_fade = 64u;                       /* dezipper press, release and effect changes (~1.5 ms) */
+    }
+    if (mode == 2u) {
+        y = (x * ((32767 + sine(perf_phase)) >> 1)) >> 15;
+        perf_phase += f_perf_inc;              /* one eighth-note cycle; increment computed by apply() */
+    } else if (mode && perf_len) {
+        uint32_t at;
+        if (mode == 4u && !perf_left) {
+            perf_rng ^= perf_rng << 13;
+            perf_rng ^= perf_rng >> 17;
+            perf_rng ^= perf_rng << 5;
+            perf_pos = perf_rng % perf_len;
+            perf_dir = (perf_rng & 0x100u) ? -1 : 1;
+            perf_mute = (perf_rng & 7u) == 0u;
+            perf_left = period / 2u;           /* a new slice each thirty-second note */
+            perf_from = perf_last;
+            perf_fade = 64u;
+        }
+        at = mode == 1u ? perf_len - 1u - perf_pos : perf_pos;
+        y = (int32_t)perf_buf[(perf_start + at) & (PERF_N - 1u)] * 2;
+        if (mode == 4u) {
+            if (perf_mute) y = 0;
+            --perf_left;
+        }
+        if (mode == 4u && perf_dir < 0) {
+            if (perf_pos) --perf_pos;
+            else { perf_pos = perf_len - 1u; wrap = 1; }
+        } else if (++perf_pos >= perf_len) { perf_pos = 0; wrap = 1; }
+    } else if (mode && mode != 2u)
+        y = 0;                                /* no captured history yet: never read stale memory */
+    if (!mode || mode == 2u) {
+        perf_buf[perf_w] = (int16_t)(x / 2);    /* the tape can reach +/-65535 */
+        perf_w = (perf_w + 1u) & (PERF_N - 1u);
+        if (perf_have < PERF_N) ++perf_have;
+    }
+    if (perf_fade) {
+        y += (perf_from - y) * (int32_t)perf_fade / 64;
+        --perf_fade;
+    }
+    perf_last = y;
+    if (wrap) { perf_from = y; perf_fade = 64u; }   /* smooth the next loop boundary, in either direction */
+    return y;
+}
 
 /* ---- the motor: wow (slow, wandering) and flutter (fast, rough), the drag of a dropout; per 32 frames, 1/16 cents */
 static int32_t drag, drag_t, drop_t = 32768;
@@ -317,13 +380,14 @@ static void fx_run(const int32_t *mix, int32_t *out, uint32_t n, int32_t act)
     int32_t sv_ = f_sat + age / 4 > 100 ? 100 : f_sat + age / 4, hv = f_hiss;   /* (AGE: no hiss) */
     int32_t dg = MEL_DRV[sv_], dmk = MEL_DRVMK[sv_], dlk = MEL_DRVLP[sv_] >> 1, dbias = sv_ * 49;   /* DRIVE */
     int32_t hl = (hv * hv * 13 / 100 * (8192 + act * 3 / 4)) >> 15;
-    int32_t blt = f_by_lofi ? 32767 : 32767 - f_lofi_amt, bl = lofi_bp, bft = f_by_fx ? 32767 : 32767 - f_fx_amt, bf = fx_bp;
+    int32_t blt = 32767 - f_lofi_amt, bl = lofi_bp, bft = f_by_fx ? 32767 : 32767 - f_fx_amt, bf = fx_bp;
     int32_t amt = flut_am, agl = 4096 + age * 14;   /* (AGE: the level the narrowing takes, given back) */
     int32_t crush = f_crush, hold_n = 1 + crush * 7 / 100, mask = ~((1 << (crush * 9 / 100)) - 1);
     int32_t spk = f_spk;
     int32_t vmix = f_vmix, vdep = f_vdep, vtk = f_vtone >> 1, emix = f_emix, efb = f_efb, etk = f_etone >> 1;
     int32_t rfb = f_rfb, rdamp = f_rdamp, rmix = f_rmix, rtype = f_rtype, e_tgt = f_etime, k;
     uint32_t i, vinc = (uint32_t)f_vinc;
+    uint32_t performance = f_perf, period = f_perf_period;
     if (p_mod) {                                /* the mod wheel: the vibrato deeper, from the page's DEPTH (down) to all
                                                  * of it (up), and wetter, to all wet; on DEPTH's own law (as the knob:
                                                  * fine where it is little; straight in samples it was nearly all there
@@ -332,7 +396,7 @@ static void fx_run(const int32_t *mix, int32_t *out, uint32_t n, int32_t act)
         vdep = dk * dk * 88 / 10000;
         vmix += (32767 - vmix) * p_mod / 127;
     }
-    tz_on = MEL_ZONE[MEL_SET_Z0[p_sound % MEL_NSETS]].kind == 3u && !p_layer && f_by_lofi && f_by_fx ? 0 : -1;
+    tz_on = MEL_ZONE[MEL_SET_Z0[p_sound % MEL_NSETS]].kind == 3u && !p_layer && !f_lofi_amt && f_by_fx ? 0 : -1;
     for (i = 0; i < n; i++) {
         int32_t x = mix[i], y, y0, l, r, in, wl, wr, dry = 0, wetl = 32767 - bl, wetf = 32767 - bf;
         x = x > 65535 ? 65535 : x < -65535 ? -65535 : x;
@@ -381,6 +445,7 @@ static void fx_run(const int32_t *mix, int32_t *out, uint32_t n, int32_t act)
                 y = dry + (((y - dry) * (wetl >> 1)) >> 14);
         }
         y = y > 65535 ? 65535 : y < -65535 ? -65535 : y;
+        y = perf_run(y, performance, period);
         /* the pedals (FX) */
         y0 = y;
         if (bf >= 32640 && bft) {               /* out */
@@ -469,4 +534,5 @@ trails:
     lofi_bp = bl;
     fx_bp = bf;
     fxv_drop = 32768 - drop_g;
+    fxv_perf = performance == 2u ? perf_phase >> 16 : perf_len ? perf_pos * 65536u / perf_len : 0u;
 }

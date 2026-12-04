@@ -371,7 +371,7 @@ static void draw_header(int sounding)
         lamp(&x, xe, "HOLD", C_LAMP, hold);
         lamp(&x, xe, "HALF", C_LAMP, set.half);
         lamp(&x, xe, "FX", C_INK, !by_fx);          /* (the sections that are in) */
-        lamp(&x, xe, "LOFI", C_INK, !by_lofi);
+        lamp(&x, xe, "LFO", C_LAMP, f_perf != 0u);
     }
     cv_rect(0, 23, 240, 1, C_BODY2);
     cv_blit(0, 0);
@@ -436,13 +436,53 @@ static void stage_layer(void)                   /* LAYER: the sound and the laye
     disc(x + 4, 108, 6, ly ? C_INK : C_INK2);
 }
 
-static uint32_t tape_run;                       /* the cassette: how far its tape has run (its snake's head round) */
-static void stage_tape(void)                    /* TAPE: a cassette (drawn), a snake its tape: running with the tapes
-                                                 * (wow), quivering (flutter); stopped, its tongue flicking */
+static void stage_tape(void)                    /* reference and processed model: each knob changes the waveform */
 {
-    int32_t fl = ui_lv && !by_lofi ? fxv_flut * (f_lofi_amt >> 5) / (500 * 1023) : 0;   /* (as much as LOFI is in: the SMK's fader) */
-    uint32_t f = ui_lv ? 2u + tape_run / 16000u % 6u : fm1_ms / 400u % 2u;
-    spr_pix(&SPR_TAPE, f, 120, 54 + (fl > 2 ? 2 : fl < -2 ? -2 : fl), 332, 0);
+    int32_t x, py = 44, pr = 44;
+    uint32_t t = ui_lv ? fm1_ms * 0x00080000u : 0u;
+    for (x = 0; x < 224; x++) {
+        uint32_t ph = (uint32_t)x * 0x03400000u + t;
+        int32_t raw = sn(ph, 20) + sn(ph * 3u, 7), y, shift;
+        shift = sn((uint32_t)x * 0x01000000u + t / 4u, PV(P_WOW) * 4)
+              + sn((uint32_t)x * 0x17000000u + t * 7u, PV(P_FLUT) / 3);
+        ph += (uint32_t)shift * 0x00100000u;
+        y = sn(ph, 20) + sn(ph * 3u, 7);
+        if (PV(P_SAT)) y = drive_clip(y * (1024 + PV(P_SAT) * 70)) / 1024;
+        y += sn((uint32_t)x * 0x61498723u, PV(P_HISS) / 12);
+        y = 44 - y;
+        if (x) {
+            thick(7 + x, pr, 8 + x, 44 - raw, 1, C_BODY2);
+            thick(7 + x, py, 8 + x, y, 2, C_OXIDE2);
+        }
+        py = y; pr = 44 - raw;
+    }
+    tx_c(120, 86, &F16, "TAPE CHARACTER", C_INK2);
+}
+
+static void stage_perf(void)
+{
+    uint32_t effect = (uint32_t)PV(P_PERF), x, cursor = fxv_perf * 220u >> 16;
+    int32_t py = 56;
+    uint16_t color = f_perf ? C_OXIDE2 : C_INK2;
+    tx_c(120, 0, &F20, N_PERF[effect], C_INK);
+    for (x = 0; x < 224u; x++) {
+        uint32_t at = x;
+        int32_t y;
+        if (effect == 0u) at = 223u - x;
+        else if (effect == 2u) at = x % 40u;
+        else if (effect == 3u) at = ((x / 28u) * 73u + x % 28u) % 224u;
+        y = sn(at * 0x03400000u, 19) + sn(at * 0x09C00000u, 6);
+        if (effect == 1u) y = y * (24 + sn(x * 0x04000000u, 23)) / 47;
+        if (effect == 3u && x / 28u == 4u) y = 0;
+        y = 56 - y;
+        if (x) thick(7 + (int32_t)x, py, 8 + (int32_t)x, y, 2, color);
+        py = y;
+    }
+    if (f_perf) {
+        int32_t cx = 10 + (int32_t)(effect == 0u ? 220u - cursor : cursor);
+        thick(cx, 30, cx, 81, 1, C_LAMP);
+    }
+    tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "HOLD LFO TO PLAY", color);
 }
 
 static void stage_wear(void)                    /* WEAR: a phrase of wave, the master and the worn copy */
@@ -682,7 +722,7 @@ static void tape_look(uint32_t h)   /* (the wow sways it slowly, the flutter sha
     static uint16_t row[240];
     int32_t y, x, amp = ui_lv ? PV(P_WOW) * 3 / 100 : 0, off = ui_lv ? fxv_wow / 160 : 0, drop = fxv_drop;
     int32_t jit = ui_lv ? (fxv_flut + (fxv_flut < 0 ? -150 : 150)) / 300 : 0;   /* the flutter: a nervous shake */
-    int32_t lf = by_lofi ? 0 : f_lofi_amt;     /* (as much as LOFI is in: the SMK's LOFI fader; out: no sway, no
+    int32_t lf = f_lofi_amt;                   /* (as much LOFI as the SMK's fader; out: no sway, no
                                                  * tears, no grain, a clean tape) */
     uint32_t i;
     if (!PV(P_LOOK)) return;
@@ -727,28 +767,17 @@ static int stage_moves(void)                    /* does the stage need drawing a
 #endif
     if (spr_lv() || lv_drawn) return 1;
     switch (page) {
-    case PG_VIB: case PG_TAPE: return 1;   /* (TAPE: the snake's tongue, stopped) */
+    case PG_VIB: return 1;
+    case PG_PERF: return f_perf != 0u;
     case PG_ECHO: return PV(P_EMIX) && fm1_ms - t_hit < (uint32_t)echo_ms(PV(P_ETIME)) * 40u + 200u;   /* (its repeats */
     case PG_VERB: return PV(P_RMIX) && fm1_ms - t_hit < (uint32_t)verb_ms() + 200u;   /* coming, its tail filling) */
     default: return 0;
     }
 }
-static void ui_motion(void)                     /* the cassette's tape runs with the tapes (and the wow) */
-{
-    static uint32_t t_reel;
-    uint32_t dt = fm1_ms - t_reel;
-    t_reel = fm1_ms;
-    if (ui_lv) {
-        int32_t sp = (40 + ui_lv / 4 + fxv_wow / 64) >> set.half;   /* (HALF SPEED: half as fast; the
-                                                 * hand on the reel) */
-        tape_run += (uint32_t)(sp > 0 ? sp : 0) * dt;   /* (16000 a frame: 400 ms at the tapes' speed) */
-    } else
-        tape_run = 3 * 16000u;                  /* (stopped: it sets off from its 4th frame, the head where it rests) */
-}
 static void draw_stage(void)
 {
-    static void (*const STAGE[NPG])(void) = {stage_play, stage_layer, stage_tape, stage_wear, stage_vib, stage_echo, stage_verb,
-                                             stage_eq, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq};
+    static void (*const STAGE[NPG])(void) = {stage_play, stage_layer, stage_tape, stage_wear, stage_eq, stage_vib, stage_echo,
+                                             stage_verb, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq, stage_perf};
     cv_begin(240, STAGE_H, C_BODY);
 #ifdef DINGHY_WEB
     if (page == PG_PLAY || page == PG_LAYER) {
@@ -760,9 +789,9 @@ static void draw_stage(void)
 #endif
     cv_oy = (STAGE_H - 108) / 2;
     STAGE[page]();
-    if ((PG_GROUP[page] == G_LOFI && by_lofi) || (PG_GROUP[page] == G_FX && by_fx)) {   /* this section is out */
+    if (PG_GROUP[page] == G_FX && by_fx) {
         rrect(40, 40, 160, 24, 6, C_INK);
-        tx_c(120, 42, &F20, PG_GROUP[page] == G_FX ? "FX OUT" : "LOFI OUT", C_BODY);
+        tx_c(120, 42, &F20, "FX OUT", C_BODY);
     }
     cv_oy = 0;
     tape_look(STAGE_H);

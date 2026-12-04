@@ -24,6 +24,12 @@ $CC -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/instruments_test" test
 run "Meldream: instrument variants, tempo, saved settings and sample loops" "$OUT/instruments_test"
 $CC -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/instruments_test_smk" tests/instruments_test.c
 run "Meldream SMK-37: variants, tempo, saved settings and sample loops" "$OUT/instruments_test_smk"
+for board in fm1 smk37; do
+    defs=
+    [ "$board" = fm1 ] || defs=-DBOARD_SMK37=1
+    $CC $defs -Ifirmware/hal -Ifirmware/src -Ifirmware/gen -o "$OUT/performance_test_$board" tests/performance_test.c
+    run "Meldream $board: performance effects, button chords and persistence" "$OUT/performance_test_$board"
+done
 run "FM-1 MIDI: USB, the TRS jack, a clock, the channel" sh tests/run_host.sh tests/scripts/midi.txt
 run "SMK-37: velocity, a pad, an outer key, the pitch wheel" env BOARD=smk37 sh tests/run_host.sh tests/scripts/smk37.txt
 

@@ -10,12 +10,13 @@
  *                  HOME again: the next sound
  *   SEL    LAYER   a second sound on the same tape's other track: SOUND (OFF or any bank), MIX (between the two), OCTAVE,
  *                  DETUNE; on its page SEL again turns the SOUND (lit: a layer sounds)
- *   LFO    LOFI    TAPE: WOW, FLUTTER, DRIVE (into the tape: saturation), HISS  -  WEAR: AGE (a copy of a copy:
- *                  the band narrows, and the copying deck adds its flutter, drive), DROPOUT, DRIFT, CRUSH
+ *   LFO    momentary REVERSE, TREMOLO, STUTTER or GLITCH; press: in, release: out, on any page
+ *          + EDIT opens the effect selector; the chord suppresses the effect until both buttons are released
  *   FX     FX      VIBRATO: RATE DEPTH TONE MIX - ECHO: TIME REPEATS TONE MIX - REVERB: SIZE TONE PRE MIX
- *          held    LFO held 0.6 s: LOFI out / in; FX held: FX out / in (each on its own; the EQ stays; lit: in, dark: out)
- *   EDIT   EQ      SPEAKER: Felucca's SPEAKER EQ, FLAT, LOWCUT, BASS+, and HIGHCUT; held 0.6 s: FLAT (again, soon: as it was)
- *   GLO    SETUP   TEMPO (ARP, SEQ), TUNE (fine: to play along with others), LENGTH (a note: as long as held / 8 s,
+ *          held    FX held 0.6 s: FX out / in (the EQ stays; lit: in, dark: out)
+ *   EDIT   TAPE    WOW, FLUTTER, DRIVE, HISS; again WEAR: AGE, DROPOUT, DRIFT, CRUSH; again EQ: SPEAKER
+ *          held    on EQ only, 0.6 s: FLAT (again, soon: as it was)
+ *   GLO    SETUP   LENGTH (a note: as long as held / 8 s,
  *                  as on the M400), SCREEN (the old-tape look / clean), COLOUR; the SMK-37: VELOCITY (how much
  *                  how hard you play changes the level; 0: none)
  *          SOUNDS  GLO again: PLAY OWN (each sound its own PLAY) / SHARED (one for all); every sound's PLAY, a table
@@ -110,7 +111,7 @@ static struct {
 static volatile uint32_t tpos[128];             /* ISR: where each key's tape is, tape samples from its start */
 
 static volatile uint8_t p_sound, p_tape8, p_layer;   /* main -> ISR (one writer each); layer 0 off, else sound + 1 */
-static volatile int32_t p_tune16, p_bend16, p_drift, p_mod, p_atk, p_relk, p_loct, p_ldet16, p_ga, p_gb;
+static volatile int32_t p_bend16, p_drift, p_mod, p_atk, p_relk, p_loct, p_ldet16, p_ga, p_gb;
 static volatile uint8_t p_half;                 /* main -> ISR: HALF SPEED */
 static int32_t motor16;                         /* ISR: the motor's speed, 0 (full) .. -19200 (half: an octave, 1/16 cents) */
 static int32_t pno16;                           /* ISR: the piano's pitch LFO now (LOFI KEYS: a slow sine), 1/16 cents */
@@ -506,7 +507,7 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t g16;
         motor16 += p_half ? (motor16 > -19200 + 35 ? -35 : -19200 - motor16)   /* HALF SPEED: ~0.4 s to get there */
                           : (motor16 < -35 ? 35 : -motor16);
-        g16 = p_tune16 + p_bend16 + fx_pitch16() + motor16;
+        g16 = p_bend16 + fx_pitch16() + motor16;
         {                                       /* the piano's LFO: free-running, as SLOOP's part's */
             static uint32_t ph;
             ph += MEL_PNO_LFO;
@@ -599,6 +600,7 @@ static void src_set(uint32_t note, uint32_t set_b, uint32_t clr_b)
 static int quiet(void)
 {
     uint32_t v;
+    if (f_perf) return 0;                       /* a frozen slice can sound after all keys have released */
     for (v = 0; v < NV; v++)
         if (voice[v].busy) return 0;
     return 1;
@@ -615,7 +617,7 @@ enum {
     P_ETIME, P_EFB, P_ETONE, P_EMIX,            /*     ECHO */
     P_RSIZE, P_RTONE, P_RTYPE, P_RMIX,          /*     REVERB */
     P_SPK, P_VEL, P_BRIGHT, P_LIGHTS,           /* old EQ places: velocity and background lights */
-    P_BPM, P_TUNE, P_LEN, P_LOOK,               /* SETUP */
+    P_BPM, P_PERF, P_LEN, P_LOOK,               /* former unused TUNE slot: performance effect */
     P_AMODE, P_ARATE, P_AOCT, P_AGATE,          /* ARP */
     P_SLEN, P_SGATE, P_STEP, P_SWING,           /* SEQ */
     P_PMODE,                                    /* SETUP: SOUNDS (PLAY: each sound its own, or one for all) */
@@ -632,7 +634,7 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 100, 38, 1}, {0, 100, 35, 1}, {0, 100, 45, 1}, {0, 100, 0, 1},
     {0, 100, 55, 1}, {0, 100, 45, 1}, {0, 1, 1, 1}, {0, 100, 34, 1},
     {0, 3, 0, 1}, {0, 100, 50, 1}, {0, 100, 0, 1}, {0, 3, 0, 1},
-    {40, 240, 90, 1}, {-50, 50, 0, 1}, {0, 1, 0, 1}, {0, 1, 1, 1},
+    {40, 240, 90, 1}, {0, 3, 0, 1}, {0, 1, 0, 1}, {0, 1, 1, 1},
     {0, 4, 0, 1}, {0, 5, 3, 1}, {1, 3, 1, 1}, {10, 100, 60, 5},
     {1, 16, 16, 1}, {10, 100, 80, 5}, {0, 15, 0, 1}, {0, 100, 0, 5},
     {0, 1, 1, 1},
@@ -663,7 +665,7 @@ static const uint16_t COLOR_PAL[6][3] = {      /* COLOUR: the screen's lamps, th
     {RGB(112, 112, 120), RGB(40, 40, 44), RGB(156, 156, 162)}};
 static uint16_t c_pal[3];                       /* (the one chosen: mel_ui.c's C_LAMP, C_LAMPT, C_OXIDE2) */
 
-static uint8_t by_lofi, by_fx;                  /* LFO / FX held: LOFI / FX out (not saved: a power-on has them in) */
+static uint8_t by_fx;                          /* FX held: pedals out (not saved) */
 enum { LIGHT_ALL, LIGHT_SETUP, LIGHT_KEYS, LIGHT_SYSTEM };
 static void lights_apply(void)
 {
@@ -703,7 +705,8 @@ static void apply(void)                         /* the parameters -> the sound *
 #if BOARD_SMK37
     smk_vsens = (uint32_t)PV(P_VEL);
 #endif
-    p_tune16 = PV(P_TUNE) * 16;
+    f_perf_period = FS * 15u / (uint32_t)PV(P_BPM);   /* one sixteenth note */
+    f_perf_inc = 0x80000000u / f_perf_period;
     p_drift = PV(P_DRIFT);
     p_atk = (int32_t)MEL_ATK[PV(P_ATK)];
     p_relk = MEL_REL[PV(P_REL)];
@@ -730,7 +733,6 @@ static void apply(void)                         /* the parameters -> the sound *
     f_rdamp = PV(P_RTYPE) ? 13000 + PV(P_RTONE) * 197 : 32767 - (100 - PV(P_RTONE)) * 127 / 100 * 180;
     f_rmix = PV(P_RMIX) * PV(P_RMIX) * 32767 / 10000;   /* (squared: fine where it is little, all wet at 100) */
     f_spk = PV(P_SPK);
-    f_by_lofi = by_lofi;
     f_by_fx = by_fx;
 }
 
@@ -758,15 +760,16 @@ static char *put_int(char *p, int32_t v, int sign)
 }
 
 /* ---- the pages: a button is a section (a group of pages); its knobs, what they show */
-enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_VIB, PG_ECHO, PG_VERB, PG_EQ, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP, PG_SEQ, NPG };
-enum { G_PLAY, G_LAYER, G_LOFI, G_FX, G_EQ, G_SETUP, G_ARP, G_SEQ, NG };
-static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_LOFI, G_LOFI, G_FX, G_FX, G_FX, G_EQ, G_SETUP, G_SETUP, G_SETUP, G_ARP,
-                                      G_SEQ};
-static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_VIB, PG_EQ, PG_SETUP, PG_ARP, PG_SEQ};
-static const uint8_t G_COUNT[NG] = {1, 1, 2, 3, 1, 3, 1, 1};
-static const char *const G_NAME[NG] = {"PLAY", "LAYER", "LOFI", "FX", "EQ", "SETUP", "ARP", "SEQ"};
-static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "VIBRATO", "ECHO", "REVERB", "EQ", "SETUP",
-                                         "SOUNDS", "LIGHTS", "ARP", "SEQ"};
+enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_EQ, PG_VIB, PG_ECHO, PG_VERB, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP, PG_SEQ,
+       PG_PERF, NPG };
+enum { G_PLAY, G_LAYER, G_EDIT, G_FX, G_PERF, G_SETUP, G_ARP, G_SEQ, NG };
+static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_EDIT, G_EDIT, G_EDIT, G_FX, G_FX, G_FX, G_SETUP, G_SETUP, G_SETUP, G_ARP,
+                                      G_SEQ, G_PERF};
+static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_VIB, PG_PERF, PG_SETUP, PG_ARP, PG_SEQ};
+static const uint8_t G_COUNT[NG] = {1, 1, 3, 3, 1, 3, 1, 1};
+static const char *const G_NAME[NG] = {"PLAY", "LAYER", "EDIT", "FX", "LFO", "SETUP", "ARP", "SEQ"};
+static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "EQ", "VIBRATO", "ECHO", "REVERB", "SETUP",
+                                         "SOUNDS", "LIGHTS", "ARP", "SEQ", "PERFORM"};
 enum { F_NUM, F_ST, F_DB, F_CT, F_PCT, F_EMS, F_VHZ, F_X, F_STEP, F_BPM, F_SND, F_OCT, F_ENUM };
 typedef struct {
     uint8_t pid, fmt;
@@ -778,6 +781,7 @@ static const char *const N_LOOK[2] = {"CLEAN", "TAPE"};
 static const char *const N_PMODE[2] = {"SHARED", "OWN"};
 static const char *const N_LIGHTS[4] = {"ALL", "SETTINGS", "KEYS", "SYSTEM"};
 static const char *const N_SPK[4] = {"FLAT", "LOWCUT", "BASS+", "HIGHCUT"};   /* (Felucca's, and HIGHCUT) */
+static const char *const N_PERF[4] = {"REVERSE", "TREMOLO", "STUTTER", "GLITCH"};
 static const char *const N_RTYPE[2] = {"HALL", "PLATE"};
 static const char *const ARP_MODE[5] = {"UP", "DOWN", "UP+DN", "RANDOM", "PLAYED"};
 static const char *const ARP_RATE[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
@@ -786,10 +790,10 @@ static const ctl_t CTL[NPG][4] = {
     {{P_BSND, F_SND, "SOUND", 0}, {P_BMIX, F_PCT, "MIX", 0}, {P_BOCT, F_OCT, "OCTAVE", 0}, {P_BDET, F_CT, "DETUNE", 0}},
     {{P_WOW, F_NUM, "WOW", 0}, {P_FLUT, F_NUM, "FLUTTER", 0}, {P_SAT, F_NUM, "DRIVE", 0}, {P_HISS, F_NUM, "HISS", 0}},
     {{P_AGE, F_NUM, "AGE", 0}, {P_DROP, F_NUM, "DROPOUT", 0}, {P_DRIFT, F_NUM, "DRIFT", 0}, {P_CRUSH, F_NUM, "CRUSH", 0}},
+    {{P_SPK, F_ENUM, "SPEAKER", N_SPK}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
     {{P_VRATE, F_VHZ, "RATE", 0}, {P_VDEPTH, F_NUM, "DEPTH", 0}, {P_VTONE, F_NUM, "TONE", 0}, {P_VMIX, F_PCT, "MIX", 0}},
     {{P_ETIME, F_EMS, "TIME", 0}, {P_EFB, F_NUM, "REPEATS", 0}, {P_ETONE, F_NUM, "TONE", 0}, {P_EMIX, F_PCT, "MIX", 0}},
     {{P_RSIZE, F_NUM, "SIZE", 0}, {P_RTONE, F_NUM, "TONE", 0}, {P_RTYPE, F_ENUM, "TYPE", N_RTYPE}, {P_RMIX, F_PCT, "MIX", 0}},
-    {{P_SPK, F_ENUM, "SPEAKER", N_SPK}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
     {{P_LEN, F_ENUM, "LENGTH", N_LEN}, {P_LOOK, F_ENUM, "SCREEN", N_LOOK}, {P_COLOR, F_ENUM, "COLOUR", N_COLOR},
 #if BOARD_SMK37
      {P_VEL, F_PCT, "VELOCITY", 0}},
@@ -801,6 +805,7 @@ static const ctl_t CTL[NPG][4] = {
     {{P_AMODE, F_ENUM, "MODE", ARP_MODE}, {P_ARATE, F_ENUM, "RATE", ARP_RATE}, {P_AOCT, F_X, "OCTAVES", 0},
      {P_AGATE, F_PCT, "GATE", 0}},
     {{P_SLEN, F_NUM, "LENGTH", 0}, {P_SGATE, F_PCT, "GATE", 0}, {P_STEP, F_STEP, "STEP", 0}, {P_SWING, F_PCT, "SWING", 0}},
+    {{P_PERF, F_ENUM, "EFFECT", N_PERF}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
 };
 static void fmt_val(const ctl_t *c, int32_t v, char *s)   /* a parameter as the plate shows it */
 {
@@ -960,7 +965,7 @@ static void app_init(void)
             set.p[P_TONE + k] = set.play[PV(P_SOUND)][k];
     set.variant[sound_family((uint32_t)PV(P_SOUND))] = (uint8_t)(PV(P_SOUND) - INST_FIRST[sound_family((uint32_t)PV(P_SOUND))]);
     set.p[P_STEP] = 0;
-    set.p[P_TUNE] = 0;                          /* (TUNE is gone from SETUP: none left from before) */
+    f_perf = 0;                                /* a held effect is never restored */
     apply();
     for (k = 0; k < 27u; k++)
         held_note[k] = 255;
@@ -1057,7 +1062,7 @@ static void hold_switch(void)                   /* HOLD on: what the keys (and M
 static void buttons(void)
 {
     uint32_t rel, b = fm1_input_edges(&rel);    /* pressed / released since the last call */
-    static uint32_t t_rec, rec_long, t_fx, fx_long, t_lfo, lfo_long, t_edit, edit_long, t_env, env_long;
+    static uint32_t t_rec, rec_long, t_fx, fx_long, t_edit, edit_long, t_env, env_long, lfo_chord;
     const char *was = pend_what;
     pend_what = 0;
 #if BOARD_SMK37
@@ -1084,16 +1089,23 @@ static void buttons(void)
         if (PG_GROUP[page] == G_PLAY) to_instrument((sound_family((uint32_t)PV(P_SOUND)) + 1u) % NINSTRUMENTS);
         else go_group(G_PLAY);
     }
-    /* LFO and FX: a press turns to the section (or its next page) when let go; held 0.6 s, its bypass instead */
-    if (b & (1u << BTN_LFO)) { t_lfo = fm1_ms; lfo_long = 0; }
-    if (fm1_in.buttons & (1u << BTN_LFO) && !lfo_long && fm1_ms - t_lfo > 600u) {
-        lfo_long = 1;
-        by_lofi = !by_lofi;
-        apply();
-        say(by_lofi ? "LOFI OUT" : "LOFI IN");
-        redraw |= 3u;
+    if (b & (1u << BTN_EDIT)) { t_edit = fm1_ms; edit_long = 0; }
+    {
+        uint32_t chord = (1u << BTN_LFO) | (1u << BTN_EDIT), effect;
+        if ((fm1_in.buttons & chord) == chord && !lfo_chord) {
+            lfo_chord = 1;
+            edit_long = 1;
+            go_group(G_PERF);
+        }
+        effect = (fm1_in.buttons & (1u << BTN_LFO)) && !lfo_chord ? (uint32_t)PV(P_PERF) + 1u : 0u;
+        if (effect != f_perf) {
+            f_perf = effect;
+            say(effect ? N_PERF[effect - 1u] : "EFFECT OFF");
+            redraw |= 2u;
+        }
+        if (!(fm1_in.buttons & chord)) lfo_chord = 0;   /* consume both releases, in either order */
     }
-    if (rel & (1u << BTN_LFO) && !lfo_long) go_group(G_LOFI);
+    /* FX: a tap changes page; held 0.6 s toggles bypass. */
     if (b & (1u << BTN_FX)) { t_fx = fm1_ms; fx_long = 0; }
     if (fm1_in.buttons & (1u << BTN_FX) && !fx_long && fm1_ms - t_fx > 600u) {
         fx_long = 1;
@@ -1103,8 +1115,7 @@ static void buttons(void)
         redraw |= 3u;
     }
     if (rel & (1u << BTN_FX) && !fx_long) go_group(G_FX);
-    if (b & (1u << BTN_EDIT)) { t_edit = fm1_ms; edit_long = 0; }   /* EDIT the same; held, the EQ FLAT */
-    if (fm1_in.buttons & (1u << BTN_EDIT) && !edit_long && fm1_ms - t_edit > 600u) {
+    if (page == PG_EQ && (fm1_in.buttons & (1u << BTN_EDIT)) && !edit_long && fm1_ms - t_edit > 600u) {
         edit_long = 1;
         if (eq_undoable()) {                    /* (again, soon: as it was) */
             set_param(P_SPK, eq_undo);
@@ -1118,7 +1129,7 @@ static void buttons(void)
         changed(99);
         redraw |= 8u;
     }
-    if (rel & (1u << BTN_EDIT) && !edit_long) go_group(G_EQ);
+    if (rel & (1u << BTN_EDIT) && !edit_long) go_group(G_EDIT);
     if (b & (1u << BTN_GLO)) go_group(G_SETUP);
     if (b & (1u << BTN_SEQ)) go_group(G_SEQ);
     if (b & (1u << BTN_ARP)) {                  /* to the ARP page; there, ARP on / off */
@@ -1189,9 +1200,8 @@ static void buttons(void)
         save_req = 1;
         say(quiet() ? "SAVED" : "SAVES WHEN SILENT");
     }
-    pend(BTN_LFO, t_lfo, lfo_long, 600u, by_lofi ? "LOFI IN" : "LOFI OUT");
     pend(BTN_FX, t_fx, fx_long, 600u, by_fx ? "FX IN" : "FX OUT");
-    pend(BTN_EDIT, t_edit, edit_long, 600u, eq_undoable() ? "EQ BACK" : "EQ FLAT");
+    if (page == PG_EQ) pend(BTN_EDIT, t_edit, edit_long, 600u, eq_undoable() ? "EQ BACK" : "EQ FLAT");
     pend(BTN_ENV, t_env, env_long, 600u, set.half ? "FULL SPEED" : "HALF SPEED");
     pend(BTN_REC, t_rec, rec_long, 1000u, pat_undoable() ? "PATTERN BACK" : "CLEAR PATTERN");
     if (pend_what != was) redraw |= 1u;
@@ -1345,9 +1355,9 @@ static void app_loop(void)
     fm1_led_key(BTN_ARP, arp_on);
     fm1_led_key(BTN_ENV, hold);
     fm1_led_key(BTN_HOME, PG_GROUP[page] == G_PLAY);       /* the section you are in */
-    fm1_led_key(BTN_LFO, PG_GROUP[page] == G_LOFI ? (fm1_ms >> 8) & 1u : !by_lofi);   /* lit: in, dark: out, */
+    fm1_led_key(BTN_LFO, f_perf || (page == PG_PERF && ((fm1_ms >> 8) & 1u)));
     fm1_led_key(BTN_FX, PG_GROUP[page] == G_FX ? (fm1_ms >> 8) & 1u : !by_fx);           /* blinking: its section */
-    fm1_led_key(BTN_EDIT, PG_GROUP[page] == G_EQ);
+    fm1_led_key(BTN_EDIT, PG_GROUP[page] == G_EDIT);
     fm1_led_key(BTN_GLO, PG_GROUP[page] == G_SETUP);
     fm1_led_key(BTN_SEQ, PG_GROUP[page] == G_SEQ);
     fm1_led_key(BTN_SAVE, dirty);
@@ -1377,7 +1387,6 @@ static void app_loop(void)
         t_head = fm1_ms;
         head_lv = (uint32_t)ui_lv;
     }
-    ui_motion();
     if ((redraw & 2u) || (stage_moves() && fm1_ms - t_stage >= 50u)) {
         draw_stage();                           /* (~20 fps while something moves) */
         t_stage = fm1_ms;

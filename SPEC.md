@@ -2,7 +2,7 @@
 
 - [Setup, controls, installation and emulator](README.md).
 - [Instruments: local sample banks and regeneration](specs/instruments.md).
-- [Effects: indicators and planned additions](specs/effects.md).
+- [Effects: EDIT/LFO controls, performance processing, indicators and planned additions](specs/effects.md).
 - [Storage, package identities and compatibility](specs/storage.md).
 - [CPU, memory and audio-thread constraints](docs/RULES.md).
 - [Platform API](docs/API.md).

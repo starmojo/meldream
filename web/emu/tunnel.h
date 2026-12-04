@@ -76,7 +76,7 @@ static void stage_tunnel(void)
         }
     }
     if (weight) {
-        int32_t cents = (int32_t)(pitch_sum * 100u / weight) + (p_tune16 + p_bend16 + motor16) / 16;
+        int32_t cents = (int32_t)(pitch_sum * 100u / weight) + (p_bend16 + motor16) / 16;
         uint32_t octave;
         if (ly && p_ga + p_gb > 0)
             cents += (p_loct * 1200 + p_ldet16 / 16) * p_gb / (p_ga + p_gb);

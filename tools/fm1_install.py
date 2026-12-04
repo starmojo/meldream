@@ -16,7 +16,8 @@ If the FM-1 is still in update mode (an earlier install was cut off), the
 install finishes the write. Needs mido with python-rtmidi.
 
 It installs only over M-VAVE's own firmware (FM-1_0NN, SMK-37 Pro_0NN), the USB
-rescue (_000) or the same firmware (its identity's first two digits). Over
+rescue (_000) or the same firmware (an exact identity match; legacy three-digit
+identities also match their first two digits). Over
 another custom firmware it stops: go back to the official one first with
 M-UPGRADE, as the FM-1 community advises (one custom firmware straight over
 another has left FM-1s that no computer saw). --over-custom skips that.
@@ -45,10 +46,10 @@ MAXDATA = 512
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F         # BLOCKS: the identity blocks (more may follow, see block_count)
 MAX_BLOCKS = 64
 LOADER_MARK = b"FELUCCA-LOADER-1"
-PORT_RE = re.compile(r"fm-1|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
+PORT_RE = re.compile(r"meldream|fm-1|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
 # (the FM-1 and the SMK-37 family under Dinghy / OberVave / Felucca (its USB name), under the other ports, the update loaders,
 # the stock firmware: as the fm1-to-smk37 reference installer, genkigenki/sloop-fm1 smk37)
-OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_[49]\d\d", re.I)   # (MEL's SMK: 45N)   # a Felucca-family update loader
+OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_(735001|[49]\d\d)", re.I)   # a Felucca-family update loader
 
 # seconds; the tests shorten them
 DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0, "retry": 1.0,
@@ -195,6 +196,8 @@ def over_custom(running, product):
     if running.loader or not m:
         return False
     if len(m[1]) == 3 and int(m[1]) < 100:      # M-VAVE's own (FM-1_015, SMK-37 Pro_016), the rescue (_000)
+        return False
+    if p and m[1] == p[1]:
         return False
     return not (p and len(m[1]) == 3 and len(p[1]) == 3 and m[1][:2] == p[1][:2])
 
@@ -570,6 +573,8 @@ def run(a, backend, out, ask):
     if over_custom(dev.id, product) and not a.over_custom:
         dev.link.close()
         raise InstallError("custom", CUSTOM_MSG.format(dev.id.text))
+    if product.endswith("_735001") and dev.id.text != product:
+        print("The first Meldream installation resets previous firmware settings and patterns; no migration is provided.", file=out)
     if not a.yes and not ask("Install? Do not unplug the FM-1 while writing. [y/N] "):
         dev.link.close()
         print("cancelled", file=out)

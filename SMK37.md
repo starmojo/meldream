@@ -1,19 +1,18 @@
-# FMEL-1 on the M-Vave SMK-37
+# Meldream on the M-Vave SMK-37
 
-FMEL-1 (MEL) also builds for the M-Vave SMK-37, a 37-key controller with the same chip as the FM-1. It is the same
+Meldream (MEL) also builds for the M-Vave SMK-37, a 37-key controller with the same chip as the FM-1. It is the same
 MEL: the same tapes, sounds, pages, effects and screen, with 37 velocity keys, 16 pads, 4 faders, two wheels and a
 pedal jack on top. The FM-1 build is unchanged; everything for the SMK-37 is behind `BOARD_SMK37`
 (`firmware/src/mel_smk.h`), on [Dinghy](https://github.com/zvenson/dinghy)'s SMK-37 board layer, which is
-genkigenki's (his [fm1-to-smk37](https://github.com/genkigenki/fm1-to-smk37) kit). genkigenki also made the first
-SMK-37 build of FMEL-1.
+genkigenki's (his [fm1-to-smk37](https://github.com/genkigenki/fm1-to-smk37) kit). The original SMK-37 instrument port is credited in [LICENSING.md](LICENSING.md).
 
-Try it in the browser: <https://antonioaltea.github.io/fmel-1/smk37.html>.
+Try it in the browser: <https://starmojo.github.io/meldream/smk37.html>.
 
 ## Supported models
 
-- **SMK-37 Pro**: the default build (identity `SMK-37 Pro_45N`, N the minor version, as the FM-1's `FM-1_95N`).
-- **SMK-37 Elite**: `--model elite` (identity `SMK-37 Elite_45N`).
-- **MKE-P37**: `--model mke` (identity `MKE-P37_45N`).
+- **SMK-37 Pro**: the default build (identity `SMK-37 Pro_735001`, as the FM-1's `FM-1_735001`).
+- **SMK-37 Elite**: `--model elite` (identity `SMK-37 Elite_735001`).
+- **MKE-P37**: `--model mke` (identity `MKE-P37_735001`).
 - **Starrykey 37 Play**: the default build.
 
 All of them are the same hardware. Each build carries its model's name, so M-Vave's updater still takes that unit's
@@ -57,9 +56,9 @@ four are read, not saved. The SMK-37's TRS jack is a MIDI output; MIDI comes in 
 ## Build
 
 ```sh
-./build.sh --board smk37                 # build/mel-smk37.fwsc        SMK-37 Pro, Starrykey 37 Play
-./build.sh --board smk37 --model elite   # build/mel-smk37-elite.fwsc
-./build.sh --board smk37 --model mke     # build/mel-smk37-mke.fwsc
+./build.sh --board smk37                 # build/meldream-smk37.fwsc        SMK-37 Pro, Starrykey 37 Play
+./build.sh --board smk37 --model elite   # build/meldream-smk37-elite.fwsc
+./build.sh --board smk37 --model mke     # build/meldream-smk37-mke.fwsc
 ./build.sh                               # the FM-1 last: tests/run_tests.sh reads its files
 BOARD=smk37 tests/run_host.sh [script]   # on this computer: build/host/mel-smk37.wav and screens
 ```
@@ -67,15 +66,17 @@ BOARD=smk37 tests/run_host.sh [script]   # on this computer: build/host/mel-smk3
 ## Install
 
 ```sh
-python3 tools/fm1_install.py build/mel-smk37.fwsc
+python3 tools/fm1_install.py build/meldream-smk37.fwsc
 ```
+
+**The first installation resets previous settings and patterns. No migration is provided.**
 
 It checks that the package is for the connected keyboard, and over another custom firmware it stops and asks you to go
 back to the stock firmware first (`--over-custom` installs anyway). Or use the web installer:
-<https://antonioaltea.github.io/fmel-1/install/> (Chrome or Edge), choose SMK-37 and your model. It installs over
+<https://starmojo.github.io/meldream/install/> (Chrome or Edge), choose SMK-37 and your model. It installs over
 any firmware.
 
 ## Back to the stock firmware
 
-Install M-Vave's package for your model with M-Vave's updater, M-UPGRADE. FMEL-1 never writes the keyboard's
+Install M-Vave's package for your model with M-Vave's updater, M-UPGRADE. Meldream never writes the keyboard's
 calibration, Bluetooth pairing, key mapping or stock resources (Dinghy's `store.h` and the flash driver's guard).

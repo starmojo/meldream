@@ -1,4 +1,4 @@
-# FMEL-1 (after Dinghy's): build the packages on GitHub, run the host tests, and on a tag vX.Y publish the release with a build
+# Meldream (after Dinghy's): build the packages on GitHub, run the host tests, and on a tag vX.Y publish the release with a build
 # attestation (actions/attest-build-provenance): the Firmware Hub shows "Built from source" for exactly these files.
 # The JieLi toolchain comes from pkgman.jieliapp.com (tools/get_toolchain.sh), the AC79 SDK from gitee.com, as in
 # sloopDX's and OberVave's workflows. Run by hand (workflow_dispatch) for a test build without a release.
@@ -57,26 +57,26 @@ jobs:
           BOARD=smk37 MODEL=elite sh build.sh --release "$V"
           BOARD=smk37 MODEL=mke sh build.sh --release "$V"
           sh build.sh --release "$V"
-          ls -l build/mel-"$V"*.fwsc
-          (cd build && sha256sum mel-"$V"*.fwsc > SHA256SUMS)
+          ls -l build/meldream-"$V"*.fwsc
+          (cd build && sha256sum meldream-"$V"*.fwsc > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mel-fwsc
-          path: build/mel*.fwsc
+          name: meldream-fwsc
+          path: build/meldream*.fwsc
           if-no-files-found: error
 
       - name: Attest the packages (tags only)
         if: github.ref_type == 'tag'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: build/mel-[0-9]*.fwsc
+          subject-path: build/meldream-[0-9]*.fwsc
 
-      - name: Release (tags only)            # (the release builds, not the dev ones: mel-smk37.fwsc; no comment
+      - name: Release (tags only)            # (the release builds, not the dev ones: meldream-smk37.fwsc; no comment
         if: github.ref_type == 'tag'          # inside files: it becomes part of the pattern)
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/mel-[0-9]*.fwsc
+            build/meldream-[0-9]*.fwsc
             build/SHA256SUMS
           generate_release_notes: true

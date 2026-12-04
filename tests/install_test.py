@@ -5,8 +5,8 @@
 The fake device is the one in web/test_web.mjs: identity on the handshake,
 then "device asks, host answers" reads of the logical image. Run from the repo root:
   python3 tests/install_test.py
-Also checks logical_image/product_of against web/fm1pkg.js (needs node, web/ and
-build/mel.fwsc, skipped otherwise: Dinghy has no web installer of its own; from genkigenki/sloop-fm1 smk37), the SMK-37 Pro identities, and the 20 / 36 block
+Also checks logical_image/product_of against web/install/fm1pkg.js (needs node, web/ and
+build/meldream.fwsc, skipped otherwise: Dinghy has no web installer of its own; from genkigenki/sloop-fm1 smk37), the SMK-37 Pro identities, and the 20 / 36 block
 deinterleave against the stock SMK-37 Pro packages (a directory named by SMK_STOCK_DIR, skipped when unset)."""
 import io
 import queue
@@ -363,7 +363,7 @@ def smk():
             image, n = I.deinterleave(raw)
             ok(not I.package_damage(image) and I.product_of(raw) == "SMK-37 Pro_" + old.stem[-3:],
                f"stock {old.name}: {n} blocks, identity {I.product_of(raw)}, CRCs ok")
-    clean = ROOT / "build/mel.fwsc"
+    clean = ROOT / "build/meldream.fwsc"
     if clean.exists():
         raw = clean.read_bytes()
         image, n = I.deinterleave(raw)
@@ -372,16 +372,18 @@ def smk():
 
 
 def against_js():
-    clean = ROOT / "build/mel.fwsc"
-    for f in [clean, *sorted((ROOT / "build").glob("mel*-smk37*.fwsc"))]:   # (every package built)
+    clean = ROOT / "build/meldream.fwsc"
+    for f in [clean, *sorted((ROOT / "build").glob("meldream*-smk37*.fwsc"))]:   # (every package built)
         if f.exists():
             ok(I.LOADER_MARK in f.read_bytes(), f"{f.name} carries the Felucca loader marker")
-    if not shutil.which("node") or not clean.exists() or not (ROOT / "web/fm1pkg.js").exists():
-        print("logical image vs fm1pkg.js: skipped (needs node, web/fm1pkg.js and build/mel.fwsc; Dinghy has no web/)")
+    if not clean.exists():
+        clean = Path(pkgfile("parser-comparison.fwsc", package(product="FM-1_735001")))
+    if not shutil.which("node") or not (ROOT / "web/install/fm1pkg.js").exists():
+        print("logical image vs fm1pkg.js: skipped (needs node and web/install/fm1pkg.js)")
         return
     js = ("import { logicalImage, productOf } from %r; import { readFileSync } from 'node:fs';"
           "const p = readFileSync(process.argv[1]); process.stderr.write(productOf(p));"
-          "process.stdout.write(logicalImage(p));") % str(ROOT / "web/fm1pkg.js")
+          "process.stdout.write(logicalImage(p));") % (ROOT / "web/install/fm1pkg.js").as_uri()
     r = subprocess.run(["node", "--input-type=module", "-e", js, str(clean)], capture_output=True, check=True)
     raw = clean.read_bytes()
     ok(I.logical_image(raw) == r.stdout and I.product_of(raw) == r.stderr.decode(),
@@ -394,7 +396,6 @@ installs()
 errors()
 smk()
 against_js()
-shutil.rmtree(TMP, ignore_errors=True)
 # the SMK-37 Pro, Elite and MKE-P37 are one keyboard: packages install across them, never across FM-1 / SMK
 ok(I.same_keyboard("SMK-37 Elite_016", "SMK-37 Pro_900") and I.same_keyboard("ota-MKE-P37_900", "SMK-37 Elite_900")
    and I.same_keyboard("STARRYKEY-37 PLAY_01", "SMK-37 Pro_900") and I.same_keyboard("FM-1_015", "FM-1_900")
@@ -406,7 +407,7 @@ ok(all(I.PORT_RE.search(n) for n in ("SMK-37 Elite", "MKE-P37", "STARRYKEY-37 PL
    "port names: every SMK model and every port firmware probed")
 
 def starrykey():
-    """a 21-character identity ("STARRYKEY-37 PLAY_016"): the device's and the package's (as web/fm1pkg.js)"""
+    """a 21-character identity ("STARRYKEY-37 PLAY_016"): the device's and the package's (as web/install/fm1pkg.js)"""
     def pkg(product, blocks, size=0x3000):
         img = bytearray((i * 7) & 0xFF for i in range(size))
         data = bytes(img[0x400:])
@@ -451,6 +452,31 @@ def starrykey():
 
 
 starrykey()
+
+
+def meldream():
+    for model in ("FM-1", "SMK-37 Pro", "SMK-37 Elite", "MKE-P37"):
+        product = model + "_735001"
+        raw = package(product=product)
+        p = pkgfile(model.replace(" ", "-") + "-meldream.fwsc", raw)
+        assert I.product_of(raw) == product
+        dev = FakeFM1(I.logical_image(raw), identity=product, name="Meldream", after_write=product,
+                      loader=("ota-" + model + "_900", "Felucca Update"))
+        rc, out, err = cli([p, "--yes"], dev)
+        ok(rc == 0 and dev.upgrades == 2, f"Meldream {model}: repeat install with a six-digit identity")
+    raw = package(product="FM-1_735001")
+    p = pkgfile("first-meldream.fwsc", raw)
+    dev = FakeFM1(I.logical_image(raw), after_write="FM-1_735001")
+    rc, out, err = cli([p], dev, answer=False)
+    ok(rc == 1 and dev.upgrades == 0 and "resets previous firmware settings and patterns" in out,
+       "Meldream: reset is disclosed before declining installation")
+    dev = FakeFM1(I.logical_image(raw), identity="FM-1_735002")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 7 and dev.upgrades == 0, "Meldream: a neighboring six-digit ID is another firmware")
+
+
+meldream()
+shutil.rmtree(TMP, ignore_errors=True)
 
 print(f"INSTALL TESTS FAILED ({failed})" if failed else "install tests passed")
 sys.exit(1 if failed else 0)

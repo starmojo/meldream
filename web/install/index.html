@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install FMEL-1</title>
-<meta name="description" content="Install FMEL-1, firmware for the M-VAVE FM-1 and SMK-37 that plays Mellotron M400S tape samples, over USB from the browser.">
+<title>Install Meldream</title>
+<meta name="description" content="Install Meldream, firmware for the M-VAVE FM-1 and SMK-37 that plays Mellotron M400S tape samples, over USB from the browser.">
 <link rel="icon" href="../img/icon.png">
-<meta property="og:title" content="Install FMEL-1 on the M-VAVE FM-1 or SMK-37">
-<meta property="og:image" content="https://antonioaltea.github.io/fmel-1/img/og.png">
+<meta property="og:title" content="Install Meldream on the M-VAVE FM-1 or SMK-37">
+<meta property="og:image" content="https://starmojo.github.io/meldream/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script>   /* the language before anything is drawn: the one chosen, else the browser's (Spanish or English) */
 try {
-  const l = localStorage.getItem("mel-lang") || (/^es\b/i.test(navigator.language || "") ? "es" : "en");
+  const l = localStorage.getItem("meldream-lang") || (/^es\b/i.test(navigator.language || "") ? "es" : "en");
   if (l === "es") document.documentElement.lang = "es";
 } catch (e) {}
 </script>
@@ -90,10 +90,11 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
 <body>
 <main>
   <div class="top">
-    <h1><span data-lang="en">Install FMEL-1</span><span data-lang="es">Instalar FMEL-1</span> <span class="ver"></span></h1>
-    <a class="gh" href="https://github.com/AntonioAltea/fmel-1">GitHub</a>
+    <h1><span data-lang="en">Install Meldream</span><span data-lang="es">Instalar Meldream</span> <span class="ver"></span></h1>
+    <a class="gh" href="https://github.com/starmojo/meldream">GitHub</a>
     <button class="lang" id="lang" type="button"><span data-lang="en">Español</span><span data-lang="es">English</span></button>
   </div>
+  <p><span data-lang="en">The first installation resets previous firmware settings and patterns.</span><span data-lang="es">La primera instalación restablece los ajustes y patrones del firmware anterior.</span></p>
   <p class="muted" data-lang="en">Mellotron sounds on the FM-1 and SMK-37</p>
   <p class="muted" data-lang="es">Sonidos de Mellotron en FM-1 y SMK-37</p>
   <div class="shots">
@@ -123,7 +124,7 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
     <ul>
       <li><span data-lang="en">Plugged straight in over USB</span><span data-lang="es">Conectado directamente por USB</span></li>
       <li><span data-lang="en">Close other tabs or apps that may be using MIDI (DAW, M-UPGRADE, other tabs…)</span><span data-lang="es">Cierra otras pestañas o programas que pueden estar usando MIDI (DAW, M-UPGRADE, otras pestañas…)</span></li>
-      <li><span data-board="fm1"><span data-lang="en">Safer over the official firmware or FMEL-1</span><span data-lang="es">Más seguro sobre el firmware oficial o FMEL-1</span></span><span data-board="smk37"><span data-lang="en">Safer over the stock firmware or FMEL-1</span><span data-lang="es">Más seguro sobre el firmware stock o FMEL-1</span></span></li>
+      <li><span data-board="fm1"><span data-lang="en">Safer over the official firmware or Meldream</span><span data-lang="es">Más seguro sobre el firmware oficial o Meldream</span></span><span data-board="smk37"><span data-lang="en">Safer over the stock firmware or Meldream</span><span data-lang="es">Más seguro sobre el firmware stock o Meldream</span></span></li>
       <li><span data-lang="en">Don't unplug it until it says «Done»</span><span data-lang="es">No lo desconectes hasta que diga «Hecho»</span></li>
     </ul>
   </section>
@@ -183,7 +184,7 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
         <details><summary>Stuck in another firmware's update mode</summary>
           <p>Switch it off and on.</p></details>
         <details data-board="smk37"><summary>Every key a «C», dead wheels</summary>
-          <p>Another firmware broke the key map: genkigenki's <a href="https://genkigenki.github.io/smk37/help.html" rel="noopener">Repair</a>. FMEL-1 never writes it.</p></details>
+          <p>Another firmware broke the key map: genkigenki's <a href="https://genkigenki.github.io/smk37/help.html" rel="noopener">Repair</a>. Meldream never writes it.</p></details>
         <details data-board="smk37"><summary>Dead wheels after a repair</summary>
           <p>Calibrate the wheels in M-VAVE's settings.</p></details>
         <details><summary>Black screen, a disk «WL82 UBOOT1.00»</summary>
@@ -198,7 +199,7 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
         <details><summary>Atascado en modo actualización de otro firmware</summary>
           <p>Apágalo y vuélvelo a encender.</p></details>
         <details data-board="smk37"><summary>Todas las teclas una «C», ruedas muertas</summary>
-          <p>Otro firmware rompió el mapa de teclas: el <a href="https://genkigenki.github.io/smk37/help.html" rel="noopener">Repair</a> de genkigenki. FMEL-1 nunca lo toca.</p></details>
+          <p>Otro firmware rompió el mapa de teclas: el <a href="https://genkigenki.github.io/smk37/help.html" rel="noopener">Repair</a> de genkigenki. Meldream nunca lo toca.</p></details>
         <details data-board="smk37"><summary>Ruedas muertas tras una reparación</summary>
           <p>Calibra las ruedas en los ajustes de M-VAVE.</p></details>
         <details><summary>Pantalla negra y un disco «WL82 UBOOT1.00»</summary>
@@ -207,7 +208,7 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
       </div>
       <div class="row">
         <button id="copylog" class="secondary small" type="button"><span data-lang="en">Copy log</span><span data-lang="es">Copiar log</span></button>
-        <a href="https://github.com/AntonioAltea/fmel-1/issues" rel="noopener"><span data-lang="en">Report</span><span data-lang="es">Reportar</span></a>
+        <a href="https://github.com/starmojo/meldream/issues" rel="noopener"><span data-lang="en">Report</span><span data-lang="es">Reportar</span></a>
       </div>
       <div id="log" aria-label="log"></div>
     </details>

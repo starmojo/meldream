@@ -1,6 +1,6 @@
-# Dinghy API
+# Meldream platform API
 
-Everything [platform.c](../firmware/src/platform.c) gives your app. One compilation unit: `dinghy.c` includes
+Everything [platform.c](../firmware/src/platform.c) gives your app. One compilation unit: `mel.c` includes
 `platform.c` first, so all of this is just there. Nothing here is a library you link against; read the source
 when in doubt, it is short.
 
@@ -130,7 +130,7 @@ A bigger canvas: `#define CV_MAX (240u * 120u)` before `#include "platform.c"` (
 
 **Nothing waits for a redraw.** A canvas goes out by DMA, a strip of 240 x 64 in some 3 ms. Define `LCD_IDLE` before
 `#include "platform.c"` and lcd.c calls it again and again while it waits for the DMA, so your app reads MIDI (or the
-keys) meanwhile; without it, a chord or a fast CC stream lands only after the drawing. `dinghy.c` does it:
+keys) meanwhile; without it, a chord or a fast CC stream lands only after the drawing. `mel.c` does it:
 
 ```c
 static void app_idle(void);
@@ -157,7 +157,7 @@ static void app_audio(int32_t *out, uint32_t n)
   (one writer each). If a render runs late the sound breaks up; see [RULES.md](RULES.md).
 
 Pitch: a 32-bit phase that wraps is an oscillator with no division at run time: `inc = f * 2^32 / 44100`,
-`ph += inc` each frame. `dinghy.c` keeps a table for one octave and shifts it for the others.
+`ph += inc` each frame. A sample player instead advances the playback position at the requested pitch.
 
 ## MIDI
 
@@ -174,15 +174,15 @@ Channel messages come through, and of the system messages the clock and transpor
 note), `0xFA` start, `0xFB` continue, `0xFC` stop (`d1`, `d2` are 0). SysEx is the platform's (the updater) and does
 not reach the app; other system messages are dropped.
 
-A channel of your own, for both ways (`dinghy.c`: PRESETS turns it, OMNI or 1..16, kept in flash):
+An app can filter channels in its MIDI handler; Meldream currently receives notes on every channel:
 
 ```c
 if (ch && (st & 15u) != ch - 1u) continue;          /* in: not ours */
 midi_send(0x90u | (ch ? ch - 1u : 0u), note, vel);  /* out */
 ```
 
-The tempo of an incoming clock: the time between every 24th `0xF8`, `60000 / ms` BPM (`dinghy.c` shows it and blinks
-PLAY on the beat). `midi_send(0xF8, 0, 0)` sends a clock, if your firmware is the master. The SMK-37 has no TRS MIDI
+An app can derive the tempo of an incoming clock from the time between every 24th `0xF8`: `60000 / ms` BPM.
+Meldream currently uses its internal clock. `midi_send(0xF8, 0, 0)` sends a clock, if your firmware is the master. The SMK-37 has no TRS MIDI
 IN (its pin is a key-matrix row there): `midi_get` returns only 1 on it.
 
 ## Storage: settings, blobs, slots
@@ -205,10 +205,10 @@ static int slot_save(uint32_t i, const void *p, uint32_t n);
 Each is kept with a magic, its length and a CRC32 ([store.h](../firmware/src/store.h)). A change of size, another
 firmware's data or a broken save reads as "nothing saved": start from your defaults then. `settings_load` and
 `blob_load` leave `p` alone when they fail; `slot_load` reads straight into `p` (no buffer that big), so on -1 it holds
-rubbish. Give your fork its own `STORE_MAGIC` (store.h), so it never takes another Dinghy fork's data for its own.
+rubbish. Meldream uses its own `STORE_MAGIC`; see [storage compatibility](../specs/storage.md).
 
 **Save when nothing sounds.** Erasing holds the interrupts off for some 50 ms a sector (a slot: four): the sound
-drops out. `dinghy.c` saves 2 s after the last change, once all voices are silent. Flash wears out after about
+drops out. `mel.c` saves 2 s after the last change, once all voices are silent. Flash wears out after about
 100,000 erases of a sector: never save in a loop.
 
 ## Memory and flash
@@ -222,7 +222,7 @@ drops out. `dinghy.c` saves 2 s after the last change, once all voices are silen
 
 The build prints what you use and fails above the limits.
 
-Flash (1 MiB) as Dinghy uses it: the app, the update staging area (FM-1 0xE0000, SMK-37 0xBB000, the platform's) and
+Flash (1 MiB) as Meldream uses it: the app, the update staging area (FM-1 0xE0000, SMK-37 0xBB000, the platform's) and
 the store above. On the FM-1 the other firmwares of the family keep their data in 0x97000..0xFBFFF too; a new firmware
 simply finds its own magic missing and starts fresh. To store elsewhere, change the places in store.h and its
 `FL_RANGE_OK`: the guard that keeps a bug from erasing anything else. On the SMK-37 the RAM flash driver refuses the

@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon.png">
 <script>   /* the language before anything is drawn: the one chosen, else the browser's (Spanish or English) */
 try {
-  const l = localStorage.getItem("mel-lang") || (/^es\b/i.test(navigator.language || "") ? "es" : "en");
+  const l = localStorage.getItem("meldream-lang") || (/^es\b/i.test(navigator.language || "") ? "es" : "en");
   if (l === "es") document.documentElement.lang = "es";
 } catch (e) {}
 </script>
@@ -75,15 +75,15 @@ footer p { margin: .3rem 0; }
   <nav class="board" aria-label="board"><a href="./">FM-1</a><a aria-current="page" href="smk37.html">SMK-37</a></nav>
   <span class="grow"></span>
   <a href="install/?board=smk37"><span data-lang="en">Install on the SMK-37</span><span data-lang="es">Instalar en el SMK-37</span></a>
-  <a href="https://github.com/AntonioAltea/fmel-1/blob/main/SMK37.md">SMK37.md</a>
+  <a href="https://github.com/starmojo/meldream/blob/main/SMK37.md">SMK37.md</a>
   <a href="https://github.com/starmojo/meldream">GitHub</a>
   <button class="lang" id="lang" type="button"><span data-lang="en">Español</span><span data-lang="es">English</span></button>
 </nav>
 
 <header>
   <h1>Meldream · SMK-37</h1>
-  <p class="intro" data-lang="en">FMEL-1 on the M-Vave SMK-37 (Pro, Elite, MKE-P37), in the browser: the same code the keyboard runs. The panel is drawn for clarity, not to scale.</p>
-  <p class="intro" data-lang="es">FMEL-1 en el M-Vave SMK-37 (Pro, Elite, MKE-P37), en el navegador: el mismo código que ejecuta el teclado. El panel está dibujado para entenderse, no a escala.</p>
+  <p class="intro" data-lang="en">Meldream on the M-Vave SMK-37 (Pro, Elite, MKE-P37), in the browser: the same code the keyboard runs. The panel is drawn for clarity, not to scale.</p>
+  <p class="intro" data-lang="es">Meldream en el M-Vave SMK-37 (Pro, Elite, MKE-P37), en el navegador: el mismo código que ejecuta el teclado. El panel está dibujado para entenderse, no a escala.</p>
 </header>
 
 <div class="device" id="device">
@@ -118,7 +118,7 @@ footer p { margin: .3rem 0; }
 
 <script>
 "use strict";
-try { localStorage.setItem("mel-board", "smk37"); } catch (e) {}   // (the installer opens on this board)
+try { localStorage.setItem("meldream-board", "smk37"); } catch (e) {}   // (the installer opens on this board)
 const NS = "http://www.w3.org/2000/svg";
 // platform.c's SMK-37 ids
 const BTN = { "KNOB BANK": 0, "FADER BANK": 1, "<": 2, ">": 3, "OCT-": 4, "OCT+": 5, ARP: 6, "NOTE REPEAT": 7, SCALE: 8,
@@ -134,7 +134,7 @@ const TEXT = {
         midiNone: "MIDI conectado, pero no hay ningún teclado MIDI.", midiNo: "MIDI no permitido: " },
 };
 const t = (k) => TEXT[lang][k];
-const STORE = "mel-emu-smk37-settings";
+const STORE = "meldream-emu-smk37-settings";
 
 const svg = document.getElementById("panel");
 function el(tag, attrs, parent = svg) {
@@ -250,7 +250,7 @@ function applyLang() {
 }
 document.getElementById("lang").addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
-  try { localStorage.setItem("mel-lang", lang); } catch (e) {}
+  try { localStorage.setItem("meldream-lang", lang); } catch (e) {}
   applyLang();
 });
 applyLang();
@@ -420,7 +420,7 @@ async function start() {
   try {
     ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     await ctx.audioWorklet.addModule("worklet.js");
-    const wasm = await (await fetch("mel-smk37.wasm", { cache: "no-cache" })).arrayBuffer();
+    const wasm = await (await fetch("meldream-smk37.wasm", { cache: "no-cache" })).arrayBuffer();
     node = new AudioWorkletNode(ctx, "mel", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = (e) => {

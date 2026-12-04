@@ -22,8 +22,8 @@ live status says each step as it happens.
 
 | id | where | what it has to convey | max words | ES | EN |
 | --- | --- | --- | --- | --- | --- |
-| title | top | install FMEL-1 | 4 | Instalar FMEL-1 ~ | |
-| what | under the title | what FMEL-1 is: Mellotron tapes on your keyboard | 12 | Sonidos de Mellotron en FM-1 y SMK-37 | |
+| title | top | install Meldream | 4 | Instalar Meldream ~ | |
+| what | under the title | what Meldream is: Mellotron tapes on your keyboard | 12 | Sonidos de Mellotron en FM-1 y SMK-37 | |
 | sim | big button | try it first in the browser | 5 | Simulador web | |
 | kb | step 1 heading | which keyboard | 3 | Tu teclado ~ | |
 | model | under the SMK-37 models | pick the one written on yours: only that model's factory firmware goes back on later | 15 | Modelo de SMK-37 | |
@@ -31,8 +31,8 @@ live status says each step as it happens.
 | before | step 2 heading | before you start | 3 | Antes de empezar | |
 | t-cable | advice 1 | a data cable, straight in, no hub | 7 | Conectado directamente por USB | |
 | t-alone | advice 2 | close anything that uses MIDI (DAW, M-UPGRADE, other tabs) | 8 | Cierra otras pestañas o programas que pueden estar usando MIDI (DAW, M-UPGRADE, otras pestañas...) | |
-| t-stock | advice 3, FM-1 | safer over the official firmware (or FMEL-1) | 8 | Más seguro sobre el firmware oficial o FMEL-1 ~ | Safer over the official firmware or FMEL-1 ~ |
-| t-stock-smk | advice 3, SMK-37 | safer over M-VAVE's V016 (or FMEL-1) | 8 | Más seguro sobre el firmware stock o FMEL-1 ~ | Safer over the stock firmware or FMEL-1 ~ |
+| t-stock | advice 3, FM-1 | safer over the official firmware (or Meldream) | 8 | Más seguro sobre el firmware oficial o Meldream ~ | Safer over the official firmware or Meldream ~ |
+| t-stock-smk | advice 3, SMK-37 | safer over M-VAVE's V016 (or Meldream) | 8 | Más seguro sobre el firmware stock o Meldream ~ | Safer over the stock firmware or Meldream ~ |
 | t-plug | advice 4 | don't unplug it until it says Done | 8 | No lo desconectes hasta que diga «Hecho» | |
 | find | button | find my keyboard | 3 | Encontrar teclado | |
 | install | button | install | 2 | Instalar | |
@@ -52,19 +52,19 @@ Each appears only in its moment.
 | --- | --- | --- | --- | --- | --- |
 | no-browser | the browser has no Web MIDI | open this page in Chrome or Edge on a computer | 10 | Usa Chome o Edge en un ordenador | |
 | denied | MIDI was refused | allow MIDI for this page (the lock by the address) and reload | 12 | Permite MIDE en esta página | |
-| pkg-ok | the package checked | ready: FMEL-1 version, model | 5 |Comprobación correcta | |
+| pkg-ok | the package checked | ready: Meldream version, model | 5 |Comprobación correcta | |
 | pkg-bad | the package fails its check | the file is damaged: reload; nothing will be written | 10 | Fichero corrupto | |
 | pkg-none | no package for this model yet | not available yet for this model | 7 | Aún no hay versión para este modelo ~ | |
 | looking | searching | looking… | 2 | Buscando… ~ | |
 | not-found | nothing answers | not found: data cable? unplug, plug in, again | 10 | No se encuentra | |
 | wrong-board | an FM-1 when SMK-37 is chosen (or the reverse) | this is an FM-1 / SMK-37: choose it above | 8 | | |
 | official | runs the factory firmware | factory firmware (version): ready | 5 | Firmware oficial ({v}): listo ~ | |
-| is-mel | runs FMEL-1 | FMEL-1 (version): it can be updated | 6 | FMEL-1 ({v}): listo para actualizar ~ | |
+| is-mel | runs Meldream | Meldream (version): it can be updated | 6 | Meldream ({v}): listo para actualizar ~ | |
 | rescue | in the USB rescue | in the rescue: ready | 4 | En rescate: listo ~ | |
 | found | runs another firmware | found (its identity): ready | 3 | Encontrado: {v}. Listo. ~ | Found: {v}. Ready. ~ |
-| cut-off | in FMEL's update mode | an install was cut off: finish it | 7 | Instalación a medias: termínala ~ | |
+| cut-off | in Meldream's update mode | an install was cut off: finish it | 7 | Instalación a medias: termínala ~ | |
 | other-loader | in another firmware's update mode | another firmware's update: switch it off and on | 9 | | |
-| ask | confirm before writing | install FMEL-1 for the (model)? don't unplug it | 9 | | |
+| ask | confirm before writing | install Meldream for the (model)? don't unplug it | 9 | | |
 | verify | the keyboard checks the package | checking… | 2 | Comprobando… ~ | |
 | loader | it restarts into update mode | update mode… don't unplug it | 5 | Modo actualización… no lo desconectes ~ | |
 | writing | writing, with % | writing N %… don't unplug it | 5 | Escribiendo {n} %… no lo desconectes ~ | |
@@ -85,7 +85,7 @@ From what people hit on GitHub with the SMK-37's custom firmwares (Reddit could 
 | h-dark | dark or restarting after an install | hold OCT− and OCT+ 5 s (or OCT− while switching on): the rescue; install again | 15 | | |
 | h-stuck | stuck in another firmware's update mode | switch it off and on | 5 | Apágalo y vuélvelo a encender ~ | |
 | h-mupgrade | M-UPGRADE: «does not conform to the device» | the file must be your model's own | 8 | | |
-| h-keys-c | SMK-37: every key a C, wheels dead | another firmware broke the key map; genkigenki's Repair (link); FMEL-1 never writes it | 14 | | |
+| h-keys-c | SMK-37: every key a C, wheels dead | another firmware broke the key map; genkigenki's Repair (link); Meldream never writes it | 14 | | |
 | h-wheels | SMK-37: wheels dead after a repair | calibrate the wheels in M-VAVE's settings | 7 | Calibra las ruedas en los ajustes de M-VAVE ~ | |
 | h-black | black screen, a USB disk «WL82 UBOOT1.00» | not lost: ask before touching anything (link) | 8 | | |
 | h-daw | the DAW hears nothing after installing | restart the computer (the browser held the MIDI driver) | 9 | | |
@@ -94,7 +94,7 @@ From what people hit on GitHub with the SMK-37's custom firmwares (Reddit could 
 
 | id | where | what it has to convey | max words | ES | EN |
 | --- | --- | --- | --- | --- | --- |
-| s-what | under the title | FMEL-1 in the browser, the same code as the keyboard | 10 | | |
+| s-what | under the title | Meldream in the browser, the same code as the keyboard | 10 | | |
 | s-on | the start button | switch on | 2 | Encender ~ | |
 | s-drawn | SMK-37 only | the panel is drawn to be clear, not to scale | 9 | | |
 | s-hint | under the panel | click or the computer keyboard; drag knobs, faders, wheels | 10 | | |

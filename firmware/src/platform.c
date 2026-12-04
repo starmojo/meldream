@@ -84,9 +84,9 @@ static void fm1_led_key_glow(uint32_t id, int on)   /* as fm1_led_key, the dim l
 #endif
 #ifndef FELUCCA_ID
 #if BOARD_SMK37
-#define FELUCCA_ID SMK_MODEL "_450"             /* SMK-37 Pro_45N (Elite, MKE-P37: SMK_MODEL), tools/build.py */
+#define FELUCCA_ID SMK_MODEL "_735001"             /* Meldream (Elite, MKE-P37: SMK_MODEL), tools/build.py */
 #else
-#define FELUCCA_ID "FM-1_950"                   /* package identity: 95N = FMEL-1 build N (tools/build.py) */
+#define FELUCCA_ID "FM-1_735001"                   /* fixed Meldream package identity (tools/build.py) */
 #endif
 #endif
 #ifndef APP_VER

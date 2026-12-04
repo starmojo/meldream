@@ -1,7 +1,7 @@
-# Dinghy on the SMK-37
+# Meldream platform on the SMK-37
 
 The M-Vave **SMK-37** (sold as SMK-37 Pro, SMK-37 Elite and MKE-P37: one keyboard, three names) runs on the FM-1's
-chip, the JieLi AC791N. Dinghy builds for it from the same source: your app compiles unchanged, and `BOARD_SMK37` gives
+chip, the JieLi AC791N. Meldream builds for it from the same source: your app compiles unchanged, and `BOARD_SMK37` gives
 you the keybed's velocity, the outer keys, the pads with their colours, the faders and the wheels
 ([API.md](API.md#the-smk-37) lists the calls).
 
@@ -13,9 +13,9 @@ runs on real SMK-37s.
 ## Build
 
 ```sh
-./build.sh --board smk37                 # SMK-37 Pro:   build/dinghy-smk37.fwsc,       identity SMK-37 Pro_990
-./build.sh --board smk37 --model elite   # SMK-37 Elite: build/dinghy-smk37-elite.fwsc, identity SMK-37 Elite_990
-./build.sh --board smk37 --model mke     # MKE-P37:      build/dinghy-smk37-mke.fwsc,   identity MKE-P37_990
+./build.sh --board smk37                 # SMK-37 Pro:   build/meldream-smk37.fwsc,       identity SMK-37 Pro_735001
+./build.sh --board smk37 --model elite   # SMK-37 Elite: build/meldream-smk37-elite.fwsc, identity SMK-37 Elite_735001
+./build.sh --board smk37 --model mke     # MKE-P37:      build/meldream-smk37-mke.fwsc,   identity MKE-P37_735001
 ./build.sh                               # the FM-1 (build it last: the tests read its binaries)
 ```
 
@@ -31,11 +31,13 @@ fader (`T fader F V`) or a wheel (`T wheel W RAW`), set the velocity of the keys
 The same installer as for the FM-1; it knows the SMK-37's names:
 
 ```sh
-python3 tools/fm1_install.py build/dinghy-smk37.fwsc --yes
+python3 tools/fm1_install.py build/meldream-smk37.fwsc
 ```
 
 Back to the stock firmware: M-Vave's updater with the unit's factory package, or the
 [Firmware Hub](https://thefirmwarehub.com/smk37/).
+
+The first installation resets previous settings and patterns; see [storage compatibility](../specs/storage.md).
 
 ## What is different
 
@@ -50,7 +52,7 @@ Back to the stock firmware: M-Vave's updater with the unit's factory package, or
 | app slot | 0x8DFBC | 0x97400 |
 
 **The store's owner.** The ports share the SMK-37's store under the kit's convention: a tag at 0xAF000
-("SMK37DATA" + the family) says whose data it is. Dinghy's family is `DINGHY` (`DATA_FAMILY` in tools/build.py; give
+("SMK37DATA" + the family) says whose data it is. Meldream's family is `MELDREM` (`DATA_FAMILY` in tools/build.py; give
 your fork its own, 1..7 of A-Z 0-9). At boot, anything that is not yours (the stock settings, another port's data) is
 cleared once and the tag written; it is never read.
 

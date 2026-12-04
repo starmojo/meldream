@@ -1,27 +1,26 @@
-# Эффекты
+# Effects
 
-## Индикация в эмуляторе
+## Emulator indicators
 
-На страницах PLAY и LAYER справа внизу вертикально расположены три небольших значка:
+PLAY and LAYER have three small icons stacked vertically at the lower right:
 
-- Реверберация — три расходящиеся дуги.
-- Эхо — три повторяющиеся черты.
-- Вибрато — синусоида.
+- Reverb: three spreading arcs.
+- Echo: three repeating strokes.
+- Vibrato: a sine wave.
 
-Порядок сверху вниз: реверберация, эхо, вибрато. Видимость значка растёт вместе с MIX соответствующего эффекта.
-На SMK-37 учитывается и общий уровень FX, заданный фейдером. При MIX 0, нулевом общем уровне
-или обходе FX значок остаётся едва видимым. Цвета приглушённые, согласованные с темой туннеля.
-Значки не перекрывают индекс инструментов, название, индикатор ленты и нижнюю подпись варианта звука.
+The order from top to bottom is reverb, echo, vibrato. Visibility increases with the effect's MIX.
+On SMK-37, the overall FX fader level also applies. At MIX 0, overall level 0 or FX bypass,
+the icon remains barely visible. Muted colors match the tunnel theme.
+Icons must not cover the instrument index, name, tape indicator or variant subtitle.
 
-## Запланированные эффекты
+## Planned effects
 
-Следует добавить:
+The following effects are not implemented yet:
 
-- **Chorus** — самостоятельный эффект в разделе FX. Текущий VIBRATO с промежуточным MIX даёт
-  похожее смешивание, но не заменяет отдельный chorus.
-- **Компрессор** — самостоятельную динамическую обработку. Существующий выходной мягкий лимитер
-  не заменяет компрессор.
+- **Chorus** as an independent FX effect. VIBRATO with an intermediate MIX sounds similar,
+  but does not replace a separate chorus.
+- **Compressor** as independent dynamics processing. The existing output soft limiter
+  does not replace a compressor.
 
-Оба эффекта пока не реализованы. Их параметры, порядок в цепочке и DSP-реализацию определить
-при разработке с учётом [ограничений устройства](../docs/RULES.md), нагрузки аудиопотока,
-памяти и совместимости сохранённых настроек.
+Define parameters, chain order and DSP implementation during development, respecting
+[device constraints](../docs/RULES.md), audio-thread load, memory and settings compatibility.

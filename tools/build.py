@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""Build MEL (Dinghy, on Felucca / SLOOP's platform): the app, the update loader and an installable .fwsc package.
+"""Build Meldream (on the Felucca / SLOOP platform): the app, the update loader and an installable .fwsc package.
 
   tools/build.py [--release X.Y[-suffix]] [--board fm1|smk37] [--model pro|elite|mke]
 
 Outputs in build/: mel.bin (app), loader/ota.bin (update loader),
-mel.fwsc (package). See README.md for the toolchain and the SDK. The tapes
+meldream.fwsc (package). See README.md for the toolchain and the SDK. The tapes
 (firmware/gen/mel_tapes.h, in the tree) come from tools/gen_tapes.py and tapes/wav/ (tools/get_tapes.sh).
 
 --board smk37 (or BOARD=smk37) builds for the M-Vave SMK-37 (docs/SMK37.md): -DBOARD_SMK37=1 for the app and the
-loader, identity SMK-37 Pro_450 (release X.Y: SMK-37 Pro_45Y, as the FM-1's FM-1_95Y), the SMK flash layout (fm1pkg_make.py, app slot
-0x97400), the package build/mel-smk37.fwsc. --model elite / mke (or MODEL=) with smk37: the same build under the
+loader, identity SMK-37 Pro_735001, the SMK flash layout (fm1pkg_make.py, app slot
+0x97400), the package build/meldream-smk37.fwsc. --model elite / mke (or MODEL=) with smk37: the same build under the
 SMK-37 Elite's or the MKE-P37's model name (identity, loader and update record; -DSMK_MODEL), so M-Vave's updater
-still takes that unit's factory package: mel-smk37-elite.fwsc, -mke.fwsc. The default stays the FM-1.
+still takes that unit's factory package: meldream-smk37-elite.fwsc, -mke.fwsc. The default stays the FM-1.
 
 The JieLi toolchain is Linux x86-64 only. JIELI_TOOLCHAIN points at it; on
 macOS (or with JIELI_DOCKER=1) each tool runs in a linux/amd64 container.
@@ -57,15 +57,13 @@ SDK_SHA256 = {
 }
 
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-BOARD_PREFIX = {"fm1": "FM-1_95", "smk37": "SMK-37 Pro_45"}   # identity: prefix + minor (0: a dev build); MEL is
-                                    # FM-1_95N and SMK-37 Pro_45N (Dinghy is 99N)
+BOARD_PREFIX = {"fm1": "FM-1_", "smk37": "SMK-37 Pro_"}
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}   # smk37: one keyboard, three names
-DATA_FAMILY = "FMEL1"               # the SMK store's owner tag (store.h): 1..7 of A-Z 0-9
+DATA_FAMILY = "MELDREM"             # the SMK store's owner tag (store.h): 1..7 of A-Z 0-9
 SCREEN_NAME = "MELDREAM"            # the update loader's screen (FM-1, ldr_screen.c): the name and its colour (RGB565)
 SCREEN_COLOUR = 0x2E36              # turquoise, #2EC4B6 (the simulator's)
-PRODUCT = "FM-1_950"                # MEL is FM-1_95N (N: the minor version; free in the hub's catalogue: Dinghy is
-                                    # 99N); numeric, as installers parse it and resume only FM-1_9NN loaders
+PRODUCT = "FM-1_735001"             # fixed Meldream identity; version is carried separately
 VERSION = None                      # APP_VER for release builds
 
 
@@ -305,7 +303,7 @@ def mmio_check():
 def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_95Y (SMK-37 Pro_45Y), version string X.Y")
+    ap.add_argument("--release", metavar="X.Y", help="release build: identity <model>_735001, version string X.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,
@@ -325,15 +323,13 @@ def main():
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
         BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace(MODELS["pro"], MODELS[model])
         suffix += "-" + model
-    PRODUCT = BOARD_PREFIX[BOARD] + "0"
-    name = f"mel{suffix}.fwsc"
-    if a.release:                   # one digit each: the identity has room for two (X.Y; a .Z only in the text)
-        m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release)
-        if not m:
+    PRODUCT = BOARD_PREFIX[BOARD] + "735001"
+    name = f"meldream{suffix}.fwsc"
+    if a.release:                   # retain the existing release syntax; identity stays fixed
+        if not re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release):
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
-        PRODUCT = BOARD_PREFIX[BOARD] + m[2]
-        VERSION = m[1] + "." + m[2] + (m[3] or "")
-        name = f"mel-{a.release}{suffix}.fwsc"
+        VERSION = a.release
+        name = f"meldream-{a.release}{suffix}.fwsc"
     fm1pkg_make.SDK = a.sdk
     for rel, sha in SDK_SHA256.items():          # fail early without the SDK
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:

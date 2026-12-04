@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Add Meldream's CC0 samples, preserving the six FMEL-1 v1.3 banks.
+"""Add Meldream's CC0 samples, preserving the six original instrument banks.
 
 Run with Python + NumPy: python tools/gen_meldream_tapes.py
 Sources are pinned and cached in tapes/meldream; builds use the checked-in header.
 """
-import re
 import urllib.parse
 import urllib.request
 import wave
@@ -16,7 +15,6 @@ import gen_tapes as g
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "tapes" / "meldream"
-BASE = "AntonioAltea/fmel-1/cb21b680568a1239c0705c5e6b33730241c50d97"
 VCSL = "sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
 VSCO = "sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e"
 
@@ -61,33 +59,12 @@ def save_wav(folder, note, x):
         w.writeframes(np.clip(x * 32767, -32767, 32767).astype("<i2").tobytes())
 
 
-def load_base(text):
-    def body(name):
-        m = re.search(r"\b" + name + r"\[[^;]*?=\s*\{(.*?)\};", text, re.S)
-        if not m:
-            raise ValueError(f"base header missing {name}")
-        return re.sub(r"/\*.*?\*/", "", m[1], flags=re.S)
-
-    def nums(name):
-        return [int(v.rstrip("uU"), 0) for v in re.findall(r"-?(?:0x[0-9a-fA-F]+|\d+)[uU]?", body(name))]
-
-    names = re.findall(r'"([A-Z]+)"', body("MEL_SET_NAME"))
-    if names != ["FLUTE", "CHOIR", "CELLO", "VIBES", "SAX", "PIANO"]:
-        raise ValueError("expected the original six FMEL-1 v1.3 banks")
-    keys = "off n ls ck root lo hi sh kind gain lidx dk d1k pk lpred".split()
-    zones = []
-    for row in re.findall(r"\{([^{}]+)\}", body("MEL_ZONE")):
-        vals = [int(v.strip().rstrip("u"), 0) for v in row.split(",")]
-        if len(vals) != len(keys):
-            raise ValueError("base zone layout changed")
-        zones.append(dict(zip(keys, vals)))
-    play = nums("MEL_SET_PLAY")
-    return dict(sets=list(zip(names, nums("MEL_SET_Z0"), nums("MEL_SET_NZ"), nums("MEL_SET_STRUCK"))),
-                zones=zones, data=bytearray(nums("MEL_DATA")), ck=[(v & 65535, v >> 16) for v in nums("MEL_CKS")],
-                play=[tuple(play[i:i + 4]) for i in range(0, len(play), 4)], upcut=nums("MEL_SET_UPCUT"))
-
-
 def main():
+    missing = [name for name in g.SETS if not (ROOT / "tapes" / "wav" / name).is_dir()]
+    if missing:
+        raise SystemExit("Missing original banks: " + ", ".join(missing) +
+                         "; run tools/get_tapes.sh and tools/get_piano.sh first")
+    base, _ = g.build(ROOT / "tapes" / "wav", 338_000, 3, 22050, g.SETS)
     for note in ("C3", "C4", "C5"):
         save_wav("Kawai", note, read_source(VCSL, f"Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_{note}_v3_rr1_Player.wav"))
     # Knight's library has C# roots; retain their recorded pitches.
@@ -131,7 +108,6 @@ def main():
         bank["sets"] = [(n, z + len(extra["zones"]), c, s) for n, z, c, s in bank["sets"]]
         for key in extra:
             extra[key] += bank[key]
-    base = load_base(fetch(BASE, "firmware/gen/mel_tapes.h").read_text())
     old_data, old_ck = base["data"], base["ck"]
     base["data"], base["ck"] = bytearray(), []
     for i, zone in enumerate(base["zones"]):

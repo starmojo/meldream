@@ -1,10 +1,12 @@
-# Спецификация Meldream
+# Meldream specification
 
-- [Настройка, управление и эмулятор](README.md).
-- [Эффекты: индикация и запланированные дополнения](specs/effects.md).
-- [Ограничения процессора, памяти и аудиопотока](docs/RULES.md).
-- [Платформенный API](docs/API.md).
+- [Setup, controls, installation and emulator](README.md).
+- [Effects: indicators and planned additions](specs/effects.md).
+- [Storage, package identities and compatibility](specs/storage.md).
+- [CPU, memory and audio-thread constraints](docs/RULES.md).
+- [Platform API](docs/API.md).
+- [SMK-37 controls](SMK37.md).
 
-Основные исходники: `firmware/src/mel.c` — инструмент и управление;
-`firmware/src/mel_fx.c` — обработка эффектов; `firmware/src/mel_ui.c` — экран.
-Предпросмотр туннелей и их индикаторов находится в `web/emu/tunnel.h` и включён только в браузерном эмуляторе.
+Main sources: `firmware/src/mel.c` implements the instrument and controls;
+`firmware/src/mel_fx.c` processes effects; `firmware/src/mel_ui.c` draws the device screen.
+The tunnel preview and its indicators are in `web/emu/tunnel.h`, enabled only in the browser emulator.

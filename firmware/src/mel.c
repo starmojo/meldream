@@ -34,7 +34,7 @@
  *
  * The sound: mel_fx.c (the tape, then EQ, VIBRATO, ECHO, REVERB). The screen: mel_ui.c. ARP and SEQ:
  * mel_seq.c. The tapes: firmware/gen/mel_tapes.h (tools/gen_tapes.py): block ADPCM (Erik37's format) at 11025 Hz, a root every 3-4 semitones
- * (the flute as IMA ADPCM, kind 3, on no low-pass: release 1.0's; the sax as 8-bit PCM packed without loss, kind 2; the piano: VCSL's four
+ * (the flute as IMA ADPCM, kind 3, without low-pass; the sax as block ADPCM; the piano: VCSL's four
  * keys at 22050 Hz, MEL_RATE, darkening as it rings).
  * Integers only (no FPU, no libgcc): docs/RULES.md. */
 #define APP_NAME "MELDREAM"
@@ -642,41 +642,16 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 5, 0, 1},
 };
 
-#define SET_VER 16u                             /* 16: variants and eleven banks; 15: six banks. (14: as 15, E PIANO, F SAX; 13: as 14, VELOCITY's place unused; 11, 12: five sounds, before the SAX; 11: the old EQ, LOW MID FREQ HIGH where SPEAKER is; 10: before COLOUR; 7 .. 9: as 10, but the piano's PLAY (7: the
-                                                 * tapes', 8, 9: an earlier piano's) starts again from its own) */
+#define SET_VER 16u                             /* Meldream: variants and eleven banks */
 #define NPLAY 4u                                /* PLAY's TONE PITCH ATTACK RELEASE: each sound its own */
-#define NSETS12 5u                              /* the sounds in settings before 13 */
 typedef struct {
-    uint8_t ver, np, half, rsv;                 /* half: HALF SPEED (a reserved byte before: older settings load, off) */
+    uint8_t ver, np, half, rsv;                 /* half: HALF SPEED */
     int16_t p[NP];
     uint8_t steps[16][4];                       /* the pattern: up to 4 notes a step, 0 = none */
     int16_t play[MEL_NSETS][NPLAY];             /* every sound's PLAY (the one playing: in p, here when it changes) */
     uint8_t variant[NINSTRUMENTS];
 } mel_set_t;
 
-typedef struct {                               /* FMEL-1 versions 13..15: the original six banks */
-    uint8_t ver, np, half, rsv;
-    int16_t p[NP];
-    uint8_t steps[16][4];
-    int16_t play[6][NPLAY];
-} mel_set15_t;
-typedef struct {                                /* versions 11, 12, five sounds: they load */
-    uint8_t ver, np, half, rsv;
-    int16_t p[NP];
-    uint8_t steps[16][4];
-    int16_t play[NSETS12][NPLAY];
-} mel_set12_t;
-typedef struct {                                /* versions 7 .. 10, before COLOUR: they load */
-    uint8_t ver, np, half, rsv;
-    int16_t p[NP - 1u];
-    uint8_t steps[16][4];
-    int16_t play[NSETS12][NPLAY];
-} mel_set10_t;
-typedef struct {                                /* version 6, before SOUNDS: it loads, its PLAY every sound's */
-    uint8_t ver, np, half, rsv;
-    int16_t p[NP - 2u];
-    uint8_t steps[16][4];
-} mel_set6_t;
 static mel_set_t set;
 #define PV(i) ((int32_t)set.p[i])
 static const char *const N_COLOR[6] = {"MINT", "BLUE", "PURPLE", "ORANGE", "GREY", "BLACK"};
@@ -962,66 +937,30 @@ static int16_t play_ok(uint32_t k, int32_t v)  /* a stored PLAY value, or its de
 {
     return (int16_t)(v >= PINFO[P_TONE + k][0] && v <= PINFO[P_TONE + k][1] ? v : PINFO[P_TONE + k][2]);
 }
-static uint32_t old_set(uint32_t k)            /* settings before 15: E PIANO, F SAX (the same swap both ways) */
-{
-    return k == 4u ? 5u : k == 5u ? 4u : k;
-}
 static void app_init(void)
 {
-    uint32_t k, n = 0;
-    static mel_set_t s;                         /* (an older version loads into its start) */
-    mel_set12_t *r = (mel_set12_t *)(void *)&s;
-    mel_set15_t *v15 = (mel_set15_t *)(void *)&s;
-    mel_set10_t *q = (mel_set10_t *)(void *)&s;
-    mel_set6_t *o = (mel_set6_t *)(void *)&s;
-    const int16_t *p = 0;
-    const uint8_t *st = 0;
-    const int16_t (*pl)[NPLAY] = 0;
-    uint32_t npl = MEL_NSETS;                   /* the sounds whose PLAY was stored */
+    uint32_t k;
+    static mel_set_t s;
+    int loaded = !settings_load(&s, sizeof s) && s.ver == SET_VER && s.np == NP;
+    memset(&set, 0, sizeof set);
     for (k = 0; k < NP; k++)
-        set.p[k] = PINFO[k][2];
-    for (k = 0; k < NINSTRUMENTS; k++)
-        set.variant[k] = 0;
+        set.p[k] = loaded && s.p[k] >= PINFO[k][0] && s.p[k] <= PINFO[k][1] ? s.p[k] : PINFO[k][2];
     set.ver = SET_VER;
     set.np = NP;
-    if (!settings_load(&s, sizeof s) && s.ver == SET_VER && s.np == NP) {   /* (else: the defaults) */
-        n = NP; p = s.p; st = &s.steps[0][0]; pl = s.play;
+    if (loaded) {
+        set.half = s.half == 1u;
         for (k = 0; k < NINSTRUMENTS; k++)
             set.variant[k] = s.variant[k] < INST_COUNT[k] ? s.variant[k] : 0u;
-    } else if (!settings_load(v15, sizeof *v15) && v15->ver >= 13u && v15->ver <= 15u && v15->np == NP) {
-        n = NP; p = v15->p; st = &v15->steps[0][0]; pl = v15->play; npl = 6u;
-    } else if (!settings_load(r, sizeof *r) && (r->ver == 11u || r->ver == 12u) && r->np == NP) {
-        n = NP; p = r->p; st = &r->steps[0][0]; pl = r->play; npl = NSETS12;
-    } else if (!settings_load(q, sizeof *q) && q->ver >= 7u && q->ver <= 10u && q->np == NP - 1u) {
-        n = NP - 1u; p = q->p; st = &q->steps[0][0]; pl = q->play; npl = NSETS12;
-    } else if (!settings_load(o, sizeof *o) && o->ver == 6u && o->np == NP - 2u) {
-        n = NP - 2u; p = o->p; st = &o->steps[0][0];
-    }
-    if (n) {
-        set.half = s.half == 1u;
-        for (k = 0; k < n; k++)
-            if (p[k] >= PINFO[k][0] && p[k] <= PINFO[k][1])
-                set.p[k] = p[k];
-        if (s.ver < 15u) {                      /* (E was the PIANO, F the SAX) */
-            set.p[P_SOUND] = (int16_t)old_set((uint32_t)PV(P_SOUND));
-            if (PV(P_BSND)) set.p[P_BSND] = (int16_t)(old_set((uint32_t)PV(P_BSND) - 1u) + 1u);
-        }
         for (k = 0; k < 64u; k++)
-            set.steps[k / 4u][k % 4u] = st[k] < 128u ? st[k] : 0u;
+            set.steps[k / 4u][k % 4u] = s.steps[k / 4u][k % 4u] < 128u ? s.steps[k / 4u][k % 4u] : 0u;
     }
-    for (k = 0; k < MEL_NSETS * NPLAY; k++) {   /* every sound's PLAY: its own, or (new) as PLAY was; the piano's
-                                                 * from its own (before 8 it had the tapes') */
-        uint32_t st = k / NPLAY, i = k % NPLAY, os = n && s.ver < 15u ? old_set(st) : st;   /* (where it was stored) */
-        set.play[st][i] = pl && os < npl && (s.ver >= 10u || !MEL_SET_STRUCK[st]) ? play_ok(i, pl[os][i])
-                        : n && !MEL_SET_STRUCK[st] ? set.p[P_TONE + i] : (int16_t)MEL_SET_PLAY[st][i];
+    for (k = 0; k < MEL_NSETS * NPLAY; k++) {
+        uint32_t bank = k / NPLAY, i = k % NPLAY;
+        set.play[bank][i] = loaded ? play_ok(i, s.play[bank][i]) : (int16_t)MEL_SET_PLAY[bank][i];
     }
-    if (PV(P_PMODE) || !n)                      /* (OWN: the knobs are the sound playing's) */
+    if (PV(P_PMODE) || !loaded)
         for (k = 0; k < NPLAY; k++)
             set.p[P_TONE + k] = set.play[PV(P_SOUND)][k];
-    if (n && s.ver < 12u)                       /* old EQ values: speaker FLAT, background off */
-        set.p[P_SPK] = set.p[P_BRIGHT] = set.p[P_LIGHTS] = 0;
-    if (n && s.ver < 14u)                       /* (VELOCITY: new) */
-        set.p[P_VEL] = PINFO[P_VEL][2];
     set.variant[sound_family((uint32_t)PV(P_SOUND))] = (uint8_t)(PV(P_SOUND) - INST_FIRST[sound_family((uint32_t)PV(P_SOUND))]);
     set.p[P_STEP] = 0;
     set.p[P_TUNE] = 0;                          /* (TUNE is gone from SETUP: none left from before) */

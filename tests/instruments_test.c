@@ -18,6 +18,14 @@ static void rotate(uint32_t encoder, int32_t clicks)
 int main(void)
 {
     uint32_t i, k;
+    assert(STORE_MAGIC == 0x52444C4Du);
+#if BOARD_SMK37
+    {
+        uint8_t tag[16];
+        smk_owner_tag(tag);
+        assert(!memcmp(tag, "SMK37DATAMELDREM", sizeof tag));
+    }
+#endif
     app_init();
     assert(MEL_NSETS == 11u);
     {
@@ -122,34 +130,25 @@ int main(void)
     to_instrument(5);
     assert(PV(P_SOUND) == 5);                  /* reject corrupt stored variants */
     {
-        mel_set15_t old = {0};
-        old.ver = 15; old.np = NP;
-        for (i = 0; i < NP; i++) old.p[i] = PINFO[i][2];
-        old.p[P_SOUND] = 5; old.p[P_BSND] = 3;
-        old.steps[0][0] = 60;
-        for (i = 0; i < 6u; i++)
-            for (k = 0; k < NPLAY; k++) old.play[i][k] = MEL_SET_PLAY[i][k];
-        old.play[5][0] = 82;
-        settings_save(&old, sizeof old);
-        memset(&set, 0, sizeof set);
-        app_init();
-        assert(PV(P_SOUND) == 5 && PV(P_BSND) == 3 && PV(P_TONE) == 82 && set.steps[0][0] == 60);
-        assert(set.play[6][0] == MEL_SET_PLAY[6][0]);
-        old.ver = 14; old.p[P_SOUND] = 4; old.p[P_BSND] = 6;
-        old.play[4][0] = 77;
-        settings_save(&old, sizeof old);
-        memset(&set, 0, sizeof set);
-        app_init();
-        assert(PV(P_SOUND) == 5 && PV(P_BSND) == 5 && PV(P_TONE) == 77);
-    }
-    {
-        mel_set10_t old = {0};
-        old.ver = 10; old.np = NP - 1u;
-        for (i = 0; i < NP - 1u; i++) old.p[i] = PINFO[i][2];
-        old.p[P_BRIGHT] = 70; old.p[P_LIGHTS] = 3; // old EQ frequency and high gain
-        old.steps[0][0] = 64;
-        settings_save(&old, sizeof old); app_init();
-        assert(PV(P_BRIGHT) == 0 && PV(P_LIGHTS) == LIGHT_ALL && set.steps[0][0] == 64);
+        mel_set_t invalid = set;
+        invalid.p[P_SOUND] = 5;
+        invalid.steps[0][0] = 60;
+        invalid.half = 1;
+        for (i = 6; i < SET_VER; i++) {
+            invalid.ver = (uint8_t)i;
+            settings_save(&invalid, sizeof invalid);
+            app_init();
+            assert(PV(P_SOUND) == PINFO[P_SOUND][2] && !set.half && !set.steps[0][0]);
+        }
+        invalid.ver = SET_VER;
+        invalid.np = NP - 1;
+        settings_save(&invalid, sizeof invalid); app_init();
+        assert(!set.steps[0][0]);
+        invalid.np = NP;
+        invalid.p[P_SOUND] = 32767;
+        invalid.steps[0][0] = 255;
+        settings_save(&invalid, sizeof invalid); app_init();
+        assert(PV(P_SOUND) == PINFO[P_SOUND][2] && !set.steps[0][0]);
     }
     page = PG_PLAY;
     to_instrument(0);
@@ -174,6 +173,6 @@ int main(void)
         }
         assert(peak > 100);                     /* each root plays, including across its loop */
     }
-    puts("Instrument controls, persistence, migration and every sample loop: OK");
+    puts("Instrument controls, persistence, legacy rejection and every sample loop: OK");
     return 0;
 }

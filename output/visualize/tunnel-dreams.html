@@ -1,0 +1,165 @@
+<div id="tunnel-dreams" class="viz-carousel viz-dotted-background" aria-label="Три варианта туннелей Meldream" data-previous-label="Назад" data-next-label="Далее">
+  <section data-variant="Дышащий организм" aria-label="Дышащий организм">
+    <div class="td-stage"><div class="td-product" data-mode="organic" aria-label="Дышащий организм">
+      <div class="td-header"><span>MELDREAM</span><span>PLAY</span></div>
+      <canvas width="240" height="160" role="img" aria-label="Изгибающийся туннель: дыхание стенок и волна от нажатия ноты"></canvas>
+      <div class="td-caption">Дыхание · изгиб · волна от ноты</div>
+      <div class="td-controls"><button type="button" class="cursor-interaction" data-action="play">Пауза</button><button type="button" class="cursor-interaction" data-action="note">Сыграть ноту</button></div>
+      <span class="td-sr" aria-live="polite"></span>
+    </div></div>
+  </section>
+  <section data-variant="Спиральный транс" aria-label="Спиральный транс" hidden>
+    <div class="td-stage"><div class="td-product" data-mode="spiral" aria-label="Спиральный транс">
+      <div class="td-header"><span>MELDREAM</span><span>LAYER</span></div>
+      <canvas width="240" height="160" role="img" aria-label="Две переплетённые спирали, плавное вращение и бегущий свет"></canvas>
+      <div class="td-caption">Две спирали · вращение · бегущий свет</div>
+      <div class="td-controls"><button type="button" class="cursor-interaction" data-action="play">Пауза</button><button type="button" class="cursor-interaction" data-action="note">Сыграть ноту</button></div>
+      <span class="td-sr" aria-live="polite"></span>
+    </div></div>
+  </section>
+  <section data-variant="Ленточный сон" aria-label="Ленточный сон" hidden>
+    <div class="td-stage"><div class="td-product" data-mode="tape" aria-label="Ленточный сон">
+      <div class="td-header"><span>MELDREAM</span><span>TAPE</span></div>
+      <canvas width="240" height="160" role="img" aria-label="Покачивание плёнки, эхо контуров и ореол; переключаемые reverse и stutter"></canvas>
+      <div class="td-caption">WOW / FLUTTER · ECHO · REVERB</div>
+      <div class="td-controls"><button type="button" class="cursor-interaction" data-action="play">Пауза</button><button type="button" class="cursor-interaction" data-action="note">Сыграть ноту</button></div>
+      <label class="td-effect">Эффект <select class="cursor-interaction" aria-label="Эффект плёнки"><option value="normal">Обычный полёт</option><option value="reverse">REVERSE</option><option value="stutter">STUTTER</option></select></label>
+      <span class="td-sr" aria-live="polite"></span>
+    </div></div>
+  </section>
+</div>
+<style>
+  #tunnel-dreams .td-stage {min-height:440px;display:grid;place-items:center;padding:16px 0;}
+  #tunnel-dreams .td-product {width:min(420px,100%);box-sizing:border-box;padding:16px;background:#080712;color:#ded8ec;border-radius:12px;font:12px/1.5 ui-monospace,monospace;}
+  #tunnel-dreams .td-header {display:flex;justify-content:space-between;color:#b1a6c4;margin-bottom:12px;letter-spacing:2px;}
+  #tunnel-dreams canvas {display:block;width:100%;height:auto;image-rendering:pixelated;}
+  #tunnel-dreams .td-caption {margin:12px 0;color:#b1a6c4;min-height:36px;}
+  #tunnel-dreams .td-controls {display:flex;gap:8px;flex-wrap:wrap;}
+  #tunnel-dreams button,#tunnel-dreams select {font:inherit;color:#ded8ec;background:#1a1529;border:1px solid #49405b;border-radius:6px;min-height:44px;padding:8px 12px;}
+  #tunnel-dreams .td-controls button {flex:1;}
+  #tunnel-dreams .td-effect {display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;}
+  #tunnel-dreams select {flex:1;min-width:0;}
+  #tunnel-dreams .td-sr {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('tunnel-dreams');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const states = Array.from(root.querySelectorAll('.td-product'), product => {
+    const canvas = product.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const state = {product, ctx, mode: product.dataset.mode, time: 0, travel: 0, note: -20,
+      playing: !reduced.matches, effect: 'normal', amount: 1};
+    const play = product.querySelector('[data-action="play"]');
+    const status = product.querySelector('.td-sr');
+    function sync() { play.textContent = state.playing ? 'Пауза' : 'Запустить'; }
+    play.addEventListener('click', () => {
+      state.playing = !state.playing; sync();
+      status.textContent = state.playing ? 'Движение включено' : 'Движение приостановлено';
+    });
+    product.querySelector('[data-action="note"]').addEventListener('click', () => {
+      state.note = state.time;
+      status.textContent = 'Новая нота — световая волна';
+      draw(state);
+    });
+    const effect = product.querySelector('select');
+    if (effect) effect.addEventListener('change', () => {
+      state.effect = effect.value;
+      status.textContent = effect.options[effect.selectedIndex].textContent;
+      draw(state);
+    });
+    sync();
+    return state;
+  });
+
+  function draw(s) {
+    const c = s.ctx, t = s.time, mode = s.mode;
+    if (!c) return;
+    c.fillStyle = '#080712'; c.fillRect(0, 0, 240, 160);
+    const travel = mode === 'tape' && s.effect === 'stutter'
+      ? Math.floor(s.travel) + (s.travel % .32) : s.travel;
+    const phase = ((travel % 1) + 1) % 1;
+    const age = t - s.note;
+    const rings = [];
+    for (let i = 0; i < 13; i++) {
+      const depth = i + phase;
+      const r = 3.8 * Math.pow(1.39, depth);
+      const wave = age >= 0 ? Math.exp(-Math.pow((depth - age * 5 - 1) / 1.15, 2)) * Math.exp(-age * .65) : 0;
+      const bend = mode === 'organic' ? (13 - depth) / 13 : .2;
+      const cx = 120 + Math.sin(t * .37 - depth * .14) * 15 * bend * s.amount;
+      const cy = 77 + Math.cos(t * .29 - depth * .17) * 9 * bend * s.amount;
+      const twist = mode === 'spiral' ? .48 * Math.sin(t * .19) * depth * s.amount + .22 * Math.sin(t * .27) : .03 * Math.sin(t * .4);
+      const copies = mode === 'spiral' ? 2 : mode === 'tape' ? 3 : 1;
+      for (let copy = copies - 1; copy >= 0; copy--) {
+        const points = [];
+        for (let j = 0; j <= 72; j++) {
+          const a = j / 72 * Math.PI * 2;
+          let x = Math.cos(a), y = Math.sin(a);
+          if (mode === 'spiral') {
+            x = Math.sign(x) * Math.pow(Math.abs(x), .65);
+            y = Math.sign(y) * Math.pow(Math.abs(y), .65);
+          }
+          const breathing = mode === 'organic'
+            ? 1 + s.amount * (.075 * Math.sin(t * 1.1 - depth * .5) + .05 * Math.sin(3 * a + depth * .4 - t * .6)) + wave * .1 : 1;
+          const wobble = mode === 'tape'
+            ? s.amount * (Math.sin(t * 1.7 + depth * .22) * 2.4 + Math.sin(t * 11 + a * 2) * .45) : 0;
+          const angle = twist + (mode === 'spiral' ? copy * .38 : 0);
+          const scale = r * breathing * (mode === 'tape' ? 1 - copy * .045 : 1);
+          points.push([cx + (x * Math.cos(angle) - y * Math.sin(angle)) * scale + wobble + (mode === 'tape' ? copy * 2 : 0),
+            cy + (x * Math.sin(angle) + y * Math.cos(angle)) * scale * .86 + wobble * .4]);
+        }
+        const brightness = Math.min(1, r / 22) * (mode === 'tape' ? Math.pow(.39, copy) : copy ? .53 : .86);
+        rings.push({points, brightness, wave, depth, copy});
+      }
+    }
+    for (const width of [5, 2.5, .8]) {
+      c.lineWidth = width; c.lineJoin = 'round';
+      for (const ring of rings) {
+        for (let j = 0; j < ring.points.length - 1; j++) {
+          const light = mode === 'spiral' ? .72 + .28 * Math.sin(j * Math.PI / 36 - t * .8 + ring.depth * .5) : .82;
+          const alpha = ring.brightness * light * (width === 5 ? .055 : width === 2.5 ? .14 : .7);
+          const blend = .5 + .5 * Math.sin(ring.depth * .45 - t * .25 + ring.copy);
+          const rgb = mode === 'organic' ? [123 + blend * 24, 164 - blend * 22, 175 + blend * 12]
+            : mode === 'spiral' ? [151 - blend * 30, 138 + blend * 33, 184 - blend * 18]
+            : [168 + blend * 13, 133 + blend * 24, 158 - blend * 12];
+          c.strokeStyle = `rgba(${rgb.map(Math.round).join(',')},${Math.min(.95, alpha + ring.wave * (width === .8 ? .25 : .04))})`;
+          c.beginPath(); c.moveTo(...ring.points[j]); c.lineTo(...ring.points[j + 1]); c.stroke();
+        }
+      }
+    }
+    c.fillStyle = '#080712'; c.fillRect(0, 25, 16, 68);
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = i === (mode === 'organic' ? 0 : mode === 'spiral' ? 3 : 2) ? '#baa8d3' : '#595067';
+      c.fillRect(4, 28 + i * 8, i === (mode === 'organic' ? 0 : mode === 'spiral' ? 3 : 2) ? 8 : 3, 1);
+    }
+  }
+
+  if (globalThis.Tweak) for (const s of states) {
+    const tweak = new Tweak({container: s.product, onChange: () => draw(s)});
+    tweak.addSlider(s, 'amount', {label: 'Выразительность движения', min: .2, max: 1.6, step: .1});
+  }
+  states.forEach(draw);
+  let previous;
+  function frame(now) {
+    if (previous === undefined) previous = now;
+    if (now - previous >= 50) {
+      const dt = Math.min((now - previous) / 1000, .1);
+      previous = now;
+      for (const s of states) {
+        if (!s.playing || s.product.closest('section').hidden || document.hidden) continue;
+        s.time += dt;
+        s.travel += dt * (s.mode === 'tape' && s.effect === 'reverse' ? -1 : 1) * 1.25;
+        draw(s);
+      }
+    }
+    if (root.isConnected) requestAnimationFrame(frame);
+  }
+  reduced.addEventListener('change', event => {
+    if (event.matches) for (const s of states) {
+      s.playing = false;
+      s.product.querySelector('[data-action="play"]').textContent = 'Запустить';
+    }
+  });
+  requestAnimationFrame(frame);
+})();
+</script>

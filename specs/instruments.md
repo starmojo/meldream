@@ -3,6 +3,7 @@
 ## Selection
 
 PRESETS and HOME select seven families; ALGORITHM selects and remembers their variants.
+Instrument and variant selection does not show temporary header notifications, including for single-variant families.
 Both sound layers use these same ten banks, in this fixed order:
 
 | Family | Source directory in resources/Plogue | Variant |

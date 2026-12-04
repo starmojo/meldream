@@ -988,7 +988,6 @@ static void play_take(void)                     /* OWN: the sound playing's to t
 }
 static void to_sound(int32_t v)                 /* the sound v (A = 0), with its PLAY */
 {
-    char s[24] = {0, ' ', ' ', 0};
     uint32_t family = sound_family((uint32_t)v);
     play_keep();
     set.p[P_SOUND] = (int16_t)v;
@@ -996,9 +995,6 @@ static void to_sound(int32_t v)                 /* the sound v (A = 0), with its
     play_take();
     changed(99);
     redraw |= 8u;
-    s[0] = (char)('A' + family);
-    put(s + 3, INST_COUNT[family] > 1u ? INST_VARIANT[v] : INST_NAME[family]);
-    say(s);
 }
 static void to_instrument(uint32_t family)
 {
@@ -1232,7 +1228,6 @@ static void knobs(void)
         int32_t v = set.variant[family] + d, hi = (int32_t)INST_COUNT[family] - 1;
         v = v < 0 ? 0 : v > hi ? hi : v;
         if (v != set.variant[family]) to_sound(INST_FIRST[family] + v);
-        else if (!hi) say("ONE VARIANT");
     }
     if ((d = turn(ENC_SELECT, PINFO[P_BPM][1] - PINFO[P_BPM][0])) != 0 && set_param(P_BPM, PV(P_BPM) + d)) {
         UNDO_NOTE(P_BPM, PV(P_BPM) - d);

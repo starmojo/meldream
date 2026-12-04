@@ -20,6 +20,10 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   };
   const screenPixel = (x, y) => new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240)[y * 240 + x];
   const rgb565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+  const quietHeader = () => {
+    const header = new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 23);
+    assert.ok(!header.includes(rgb565(220, 44, 34)), "instrument and variant selection must not show red header notifications");
+  };
   const navigationSelection = selected => {
     for (let family = 0; family < 7; family++) {
       assert.equal(screenPixel(5, 24 + 24 + family * 8), family === selected
@@ -29,6 +33,8 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   advance(200);
   const still = art();
   advance(1200);
+  ex.web_enc(board ? 2 : 1, 1); advance(100); // FLUTE has only one variant
+  quietHeader();
   assert.notDeepEqual(art(), still, "tunnel must keep moving without held notes");
   const fb = new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240);
   for (const pixel of [fb[23 * 240 + 239], fb[239 * 240]]) {
@@ -51,7 +57,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
       };
       const labels = new Set();
       for (let variant = 0; variant < 2; variant++) {
-        if (variant) { ex.web_enc(board ? 2 : 1, 1); advance(1000); }
+        if (variant) { ex.web_enc(board ? 2 : 1, 1); advance(100); quietHeader(); advance(900); }
         navigationSelection(family);
         for (let index = 0; index < 2; index++) {
           assert.equal(screenPixel(115 + index * 7, 24 + 122), index === variant
@@ -62,10 +68,11 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
       assert.equal(labels.size, 2, "both variants must show a different subtitle");
     }
     press(board ? 12 : 8);
+    quietHeader();
   }
   assert.equal(signatures.size, 7, "instrument appearances must differ");
   if (!board) {
-    ex.web_enc(6, 1); advance(100); navigationSelection(1);
+    ex.web_enc(6, 1); advance(100); navigationSelection(1); quietHeader();
     ex.web_enc(6, -1); advance(100); navigationSelection(0);
   }
   press(board ? 8 : 3); // LAYER

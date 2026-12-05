@@ -20,7 +20,7 @@
  *                        LOWCUT turned over: 12 dB/oct ~5 kHz (the tapes end at 5.5 kHz: above, the hiss and the
  *                        steps of CRUSH and of the tapes' own 11 kHz)
  *   and last a soft limiter, so nothing ever clips hard.
- * LFO's momentary performance effect follows the tape, before the pedals. FX bypass takes the pedals out,
+ * PERFORM's latched effects follow the tape, before the pedals; reverse/glide change the sample heads. FX bypass takes the pedals out,
  * the echo and the reverb ringing out (trails), fading in ~6 ms. The EQ stays.
  * Integers only. The main loop sets the f_ values (apply()); the screen reads the fxv_ values. */
 
@@ -51,10 +51,10 @@ static volatile uint32_t fxv_vib;               /* the vibrato's phase */
 static int32_t vib_buf[VIB_N];
 static int16_t echo_buf[ECHO_N] __attribute__((section(".pool")));
 
-/* ---- momentary performance effects: one frozen mono history, no allocation in the ISR */
+/* ---- performance effects: reverse is in the sample heads; stutter/glitch share a frozen history */
 #define PERF_N 8192u                            /* shortcut: 186 ms at 44.1 kHz; increase only after checking pool headroom */
 static int16_t perf_buf[PERF_N] __attribute__((section(".pool")));
-static volatile uint32_t f_perf, f_perf_period = 7350u, f_perf_inc = 292174u;   /* 0 off; 1 reverse, 2 tremolo, 3 stutter, 4 glitch */
+static volatile uint32_t f_perf_period = 7350u, f_perf_inc = 292174u;
 static volatile uint32_t fxv_perf;              /* ISR -> UI: playback position, Q16 */
 static uint32_t perf_w, perf_have, perf_mode, perf_pos, perf_len, perf_start, perf_phase, perf_left, perf_fade;
 static uint32_t perf_rng = 0x735001u;
@@ -68,7 +68,7 @@ static int32_t perf_run(int32_t x, uint32_t mode, uint32_t period)
         perf_mode = mode;
         perf_pos = perf_left = 0;
         perf_phase = 0x40000000u;               /* tremolo starts at full level */
-        perf_len = mode == 1u ? perf_have : period < perf_have ? period : perf_have;
+        perf_len = period < perf_have ? period : perf_have;
         perf_start = (perf_w + PERF_N - perf_len) & (PERF_N - 1u);
         perf_from = perf_last;
         perf_fade = 64u;                       /* dezipper press, release and effect changes (~1.5 ms) */
@@ -77,7 +77,6 @@ static int32_t perf_run(int32_t x, uint32_t mode, uint32_t period)
         y = (x * ((32767 + sine(perf_phase)) >> 1)) >> 15;
         perf_phase += f_perf_inc;              /* one eighth-note cycle; increment computed by apply() */
     } else if (mode && perf_len) {
-        uint32_t at;
         if (mode == 4u && !perf_left) {
             perf_rng ^= perf_rng << 13;
             perf_rng ^= perf_rng >> 17;
@@ -89,8 +88,7 @@ static int32_t perf_run(int32_t x, uint32_t mode, uint32_t period)
             perf_from = perf_last;
             perf_fade = 64u;
         }
-        at = mode == 1u ? perf_len - 1u - perf_pos : perf_pos;
-        y = (int32_t)perf_buf[(perf_start + at) & (PERF_N - 1u)] * 2;
+        y = (int32_t)perf_buf[(perf_start + perf_pos) & (PERF_N - 1u)] * 2;
         if (mode == 4u) {
             if (perf_mute) y = 0;
             --perf_left;
@@ -445,7 +443,7 @@ static void fx_run(const int32_t *mix, int32_t *out, uint32_t n, int32_t act)
                 y = dry + (((y - dry) * (wetl >> 1)) >> 14);
         }
         y = y > 65535 ? 65535 : y < -65535 ? -65535 : y;
-        y = perf_run(y, performance, period);
+        y = perf_run(y, performance == 1u || performance == 5u ? 0u : performance, period);
         /* the pedals (FX) */
         y0 = y;
         if (bf >= 32640 && bft) {               /* out */
@@ -535,4 +533,12 @@ trails:
     fx_bp = bf;
     fxv_drop = 32768 - drop_g;
     fxv_perf = performance == 2u ? perf_phase >> 16 : perf_len ? perf_pos * 65536u / perf_len : 0u;
+    if (performance == 1u) {
+        fxv_perf = 0;
+        for (i = 0; i < NV; i++)
+            if (voice[i].busy && voice[i].h.reverse && voice[i].h.rpos < voice[i].h.z->n) {
+                fxv_perf = (voice[i].h.z->n - 1u - voice[i].h.rpos) * 65536u / voice[i].h.z->n;
+                break;
+            }
+    }
 }

@@ -80,11 +80,11 @@ static void fm1_led_key(uint32_t id, int on) { if (on) host_leds |= (uint64_t)1 
 static uint64_t host_glow;                      /* the dim layer (not in the film log) */
 static uint64_t host_backlight;
 static uint32_t host_backlight_ns;
-static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+static void fm1_led_backlight(uint32_t buttons, uint32_t keys, uint32_t ns)
 {
     host_backlight = buttons;
 #if !BOARD_SMK37
-    if (keys) host_backlight |= ((1ull << 27) - 1u) << 14;
+    host_backlight |= (uint64_t)keys << 14;
 #else
     (void)keys;
 #endif

@@ -139,13 +139,13 @@ kbd { font: 600 .82em ui-monospace, Menlo, monospace; background: var(--card); b
     <ul>
       <li><b>HOME · PLAY</b>: TONE, PITCH (semitones), ATTACK, RELEASE: each sound keeps its own (or one for all: SETUP's second page). Already on PLAY, HOME steps to the next sound.</li>
       <li><b>SEL · LAYER</b>: a second sound over the one PRESETS chose, on another track of the same tape: SOUND (OFF or any of the eight banks), MIX (between the two), OCTAVE, DETUNE. On LAYER, SEL again changes the SOUND.</li>
-      <li><b>LFO</b>: hold for the selected REVERSE, TREMOLO, STUTTER or GLITCH effect; release to stop. <b>LFO + EDIT</b> opens the selector; KNOB 1 chooses the effect. Release both buttons before playing it.</li>
-      <li><b>FX</b>: VIBRATO (RATE, DEPTH, TONE, MIX: half way it is a chorus), ECHO (TIME, REPEATS, TONE, MIX), REVERB (SIZE, TONE, TYPE: HALL, after Felucca's, or PLATE, Dattorro's, MIX).</li>
-      <li><b>EDIT</b>: TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH), EQ (SPEAKER: FLAT, LOWCUT, BASS+, HIGHCUT). Press again for the next page. On EQ only, hold EDIT for 0.6 s for FLAT; repeat within 5 s to restore.</li>
+      <li><b>LFO</b>: currently unassigned; tapping or holding it has no effect.</li>
+      <li><b>FX</b>: cycle TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB and PERFORM. On PERFORM, KNOB 1 selects REVERSE, TREMOLO, STUTTER, GLITCH or GLIDE; KNOB 2 sets GLIDE time (0-2000 ms, default 0); KNOB 3 (ENABLE) switches the effect on/off. GLIDE preserves chords.</li>
+      <li><b>EDIT</b>: hold 0.6 s on the EQ page for FLAT; repeat within 5 s to restore. A short press has no action.</li>
       <li><b>GLO · SETUP</b>: LENGTH (a note lasts as long as you hold it, or 8 s as on an M400), SCREEN (the old-tape look, or clean), COLOUR (the screen's colour, after your FM-1's buttons: MINT, BLUE, PURPLE, ORANGE, GREY, BLACK). The screen explains each one as you turn it. GLO again: SOUNDS, PLAY OWN (each sound its own PLAY, as it comes) or SHARED (one for all), and every sound's PLAY in a table.</li>
       <li><b>ARP</b>: switches it on and opens its page: MODE, RATE, OCTAVES, GATE. <b>SEQ</b>: 16 steps of up to 4 notes: LENGTH, GATE, STEP, SWING.</li>
       <li><b>PLAY</b> starts and stops the sequencer; <b>REC</b> records (stopped: step by step, where <b>SEL</b> is a rest; running: what you play goes into its step); <b>REC</b> held 1 s clears the pattern.</li>
-      <li><b>Hold FX</b> (0.6 s): bypass the pedals with echo and reverb trails. EDIT and the momentary LFO effect remain independent. REVERSE, STUTTER and GLITCH capture up to 186 ms of previous audio; TREMOLO processes live sound.</li>
+      <li><b>Hold FX</b> (0.6 s): bypass the pedals with echo and reverb trails. TAPE, WEAR, EQ and PERFORM remain independent. REVERSE plays each note's complete stored sample backward, including both layers. STUTTER and GLITCH capture up to 186 ms of previous audio; TREMOLO processes live sound.</li>
       <li><b>ENV · HOLD</b>: the notes stay; the next chord replaces them. <b>Hold ENV</b> (0.6 s): HALF SPEED, the tape at half speed (an octave down, twice as long), as the M4000D's switch. <b>OCT−/OCT+</b>. <b>SAVE</b> (it also saves by itself).</li>
     </ul>
   </div>
@@ -181,13 +181,13 @@ kbd { font: 600 .82em ui-monospace, Menlo, monospace; background: var(--card); b
     <ul>
       <li><b>HOME · PLAY</b>: TONE, PITCH (semitonos), ATTACK, RELEASE: cada sonido guarda los suyos (o unos para todos: segunda página de SETUP). Si ya estás en PLAY, HOME pasa al siguiente sonido.</li>
       <li><b>SEL · LAYER</b>: un segundo sonido encima del de PRESETS, en otra pista de la misma cinta: SOUND (OFF or any of the eight banks), MIX (entre los dos), OCTAVE, DETUNE. Ya en LAYER, SEL otra vez cambia el SOUND.</li>
-      <li><b>LFO</b>: mantenlo para aplicar REVERSE, TREMOLO, STUTTER o GLITCH; suelta para parar. <b>LFO + EDIT</b> abre el selector; KNOB 1 elige el efecto. Suelta ambos botones antes de tocarlo.</li>
-      <li><b>FX</b>: VIBRATO (RATE, DEPTH, TONE, MIX: a mitad es un chorus), ECHO (TIME, REPEATS, TONE, MIX), REVERB (SIZE, TONE, TYPE: HALL, after Felucca's, or PLATE, Dattorro's, MIX).</li>
-      <li><b>EDIT</b>: TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH), EQ (SPEAKER: FLAT, LOWCUT, BASS+, HIGHCUT). Pulsa otra vez para la siguiente página. Solo en EQ, mantén EDIT 0,6 s para FLAT; repite antes de 5 s para restaurar.</li>
+      <li><b>LFO</b>: sin asignar; tocarlo o mantenerlo no activa efectos.</li>
+      <li><b>FX</b>: recorre TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB y PERFORM. En PERFORM, KNOB 1 elige REVERSE, TREMOLO, STUTTER, GLITCH o GLIDE; KNOB 2 ajusta GLIDE (0-2000 ms, por defecto 0); KNOB 3 (ENABLE) activa o desactiva el efecto. GLIDE conserva los acordes.</li>
+      <li><b>EDIT</b>: mant?n 0,6 s en EQ para FLAT; repite antes de 5 s para restaurar. Un toque corto no tiene acci?n.</li>
       <li><b>GLO · SETUP</b>: LENGTH (la nota dura lo que la mantienes, o 8 s como en un M400), SCREEN (pantalla de cinta vieja o limpia), COLOUR (el color de la pantalla, a juego con los botones de tu FM-1: MINT, BLUE, PURPLE, ORANGE, GREY, BLACK). La pantalla explica cada uno al girarlo. GLO otra vez: SOUNDS, PLAY OWN (cada sonido su PLAY, así viene) o SHARED (uno para todos), y el PLAY de cada sonido en una tabla.</li>
       <li><b>ARP</b>: lo enciende y abre su página: MODE, RATE, OCTAVES, GATE. <b>SEQ</b>: 16 pasos de hasta 4 notas: LENGTH, GATE, STEP, SWING.</li>
       <li><b>PLAY</b> arranca y para el secuenciador; <b>REC</b> graba (parado: paso a paso, ahí <b>SEL</b> es un silencio; en marcha: lo que tocas entra en su paso); <b>REC</b> mantenido 1 s borra el patrón.</li>
-      <li><b>Mantén FX</b> (0,6 s): fuera / dentro los pedales, con colas de eco y reverb. EDIT y LFO son independientes. REVERSE, STUTTER y GLITCH capturan hasta 186 ms de audio previo; TREMOLO procesa el sonido en vivo.</li>
+      <li><b>Mantén FX</b> (0,6 s): fuera / dentro los pedales, con colas de eco y reverb. TAPE, WEAR, EQ y PERFORM son independientes. REVERSE reproduce la muestra completa de cada nota al revés, en ambas capas. STUTTER y GLITCH capturan hasta 186 ms de audio previo; TREMOLO procesa el sonido en vivo.</li>
       <li><b>ENV · HOLD</b>: las notas se quedan; el siguiente acorde las sustituye. <b>Mantén ENV</b> (0,6 s): HALF SPEED, la cinta a media velocidad (una octava abajo, el doble de larga), como el interruptor del M4000D. <b>OCT−/OCT+</b>. <b>SAVE</b> (también guarda solo).</li>
     </ul>
   </div>
@@ -228,14 +228,14 @@ const ENC = { SELECT: 0, ALGORITHM: 1, KNOB1: 2, KNOB2: 3, KNOB3: 4, KNOB4: 5, P
 let lang = document.documentElement.lang === "es" ? "es" : "en";
 const TEXT = {                                  // [what it is, what holding it does] above the buttons; under the knobs
   en: { SELECT: ["TEMPO"], ALGORITHM: ["VARIANT"], PRESETS: ["INSTRUMENT"], MASTER: ["VOLUME"], KNOB: ["see screen"],
-        HOME: ["PLAY", "again: sound"], LFO: ["PERFORM", "+ EDIT: select"], FX: ["", "hold: out"], EDIT: ["TAPE / EQ", ""],
+        HOME: ["PLAY", "again: sound"], LFO: ["", "unused"], FX: ["EFFECTS", "hold: pedals"], EDIT: ["EQ FLAT", "hold on EQ"],
         GLO: ["SETUP"], ENV: ["HOLD", "hold: half"], SEL: ["LAYER"], PLAY: ["SEQ ▶"], REC: [""],
         off: "", loading: "Loading the tapes…",
         on: "On. Play with the mouse, the keyboard or a MIDI keyboard.", fail: "Could not start: ", error: "Error: ",
         midi: "Connect MIDI", midiOn: "MIDI connected", noMidi: "This browser has no Web MIDI (try Chrome or Edge).",
         midiNone: "MIDI connected, but there is no MIDI keyboard.", midiNo: "MIDI not allowed: ", key: "key" },
   es: { SELECT: ["TEMPO"], ALGORITHM: ["VARIANTE"], PRESETS: ["INSTRUMENTO"], MASTER: ["VOLUMEN"], KNOB: ["ver pantalla"],
-        HOME: ["PLAY", "otra: sonido"], LFO: ["PERFORM", "+ EDIT: elegir"], FX: ["", "mant: fuera"], EDIT: ["TAPE / EQ", ""],
+        HOME: ["PLAY", "otra: sonido"], LFO: ["", "sin asignar"], FX: ["EFECTOS", "mant: pedales"], EDIT: ["EQ FLAT", "mant en EQ"],
         GLO: ["SETUP"], ENV: ["HOLD", "mant: half"], SEL: ["LAYER"], PLAY: ["SEQ ▶"], REC: ["GRABAR"],
         off: "", loading: "Cargando las cintas…",
         on: "Encendido. Toca con el ratón, el teclado o un teclado MIDI.", fail: "No ha podido arrancar: ", error: "Error: ",

@@ -80,12 +80,12 @@ static void stage_tunnel(void)
         int32_t amp = voice[i].amp;
         if (voice[i].busy && amp > 0) {
             uint32_t w = 1u + ((uint32_t)amp >> 16);
-            pitch_sum += voice[i].note * w;
+            pitch_sum += (uint32_t)((int32_t)voice[i].note * 100 + voice[i].glide16 / 16) * w;
             weight += w;
         }
     }
     if (weight) {
-        int32_t cents = (int32_t)(pitch_sum * 100u / weight) + (p_bend16 + motor16) / 16;
+        int32_t cents = (int32_t)(pitch_sum / weight) + (p_bend16 + motor16) / 16;
         uint32_t octave;
         if (ly && p_ga + p_gb > 0)
             cents += (p_loct * 1200 + p_ldet16 / 16) * p_gb / (p_ga + p_gb);
@@ -220,21 +220,25 @@ static void stage_tunnel(void)
     {
         static const uint8_t mix_param[3] = {P_RMIX, P_EMIX, P_VMIX};
         uint16_t colour[3];
-        cv_rect(224, 93, 13, 31, C_BODY);
+        cv_rect(210, 59, 27, 65, C_BODY);
         for (i = 0; i < 3u; i++) {
             int32_t amount = by_fx ? 0 : PV(mix_param[i]) * f_fx_amt / 32767;
             colour[i] = mix565(C_BODY, C_LAMPT, 2u + (uint32_t)amount * 10u / 100u);
         }
         for (i = 0; i < 3u; i++) {
-            int32_t x = 226 + (int32_t)i * 3;
-            cv_line(x, 95, x + 2, 97, colour[0]);
-            cv_line(x + 2, 97, x + 2, 99, colour[0]);
-            cv_line(x + 2, 99, x, 101, colour[0]);
-            cv_line(x, 105 + (int32_t)i, x, 111 - (int32_t)i, colour[1]);
+            int32_t x = 214 + (int32_t)i * 6, j;
+            for (j = 0; j < 2; j++) {
+                cv_line(x, 62 + j, x + 4, 66 + j, colour[0]);
+                cv_line(x + 4 + j, 66, x + 4 + j, 70, colour[0]);
+                cv_line(x + 4, 70 + j, x, 74 + j, colour[0]);
+                cv_line(x + j, 84 + (int32_t)i * 2, x + j, 96 - (int32_t)i * 2, colour[1]);
+            }
         }
         for (i = 1; i <= 10u; i++) {
-            cv_line(224 + (int32_t)i, 119 + sn((i - 1u) * 0x19999999u, 2),
-                    225 + (int32_t)i, 119 + sn(i * 0x19999999u, 2), colour[2]);
+            int32_t j;
+            for (j = 0; j < 2; j++)
+                cv_line(210 + (int32_t)i * 2, 112 + j + sn((i - 1u) * 0x19999999u, 4),
+                        212 + (int32_t)i * 2, 112 + j + sn(i * 0x19999999u, 4), colour[2]);
         }
     }
 }

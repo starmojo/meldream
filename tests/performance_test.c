@@ -18,6 +18,12 @@ static void button(uint32_t id, int down)
 }
 
 static void tap(uint32_t id) { button(id, 1); button(id, 0); }
+static void enable(int on)
+{
+    page = PG_PERF;
+    host_enc[ENC_KNOB3] = on ? 1 : -1;
+    knobs();
+}
 
 static void capture(uint32_t n)
 {
@@ -40,71 +46,94 @@ static uint32_t stage_hash(void)
 
 int main(void)
 {
-    uint32_t i, effect, first, release;
+    uint32_t i, effect;
     app_init();
-    tap(BTN_EDIT); assert(page == PG_TAPE);
-    tap(BTN_EDIT); assert(page == PG_WEAR);
-    tap(BTN_EDIT); assert(page == PG_EQ);
-    tap(BTN_EDIT); assert(page == PG_TAPE);
+    for (i = PG_TAPE; i <= PG_PERF; i++) { tap(BTN_FX); assert(page == i && PG_GROUP[page] == G_FX); }
+    tap(BTN_FX); assert(page == PG_TAPE);
     set.p[P_SPK] = 2;
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
-    assert(page == PG_WEAR && PV(P_SPK) == 2);   /* holding TAPE cannot reset EQ */
-    tap(BTN_EDIT); assert(page == PG_EQ);
+    assert(page == PG_TAPE && PV(P_SPK) == 2);   /* holding EDIT on TAPE cannot reset EQ */
+    tap(BTN_FX); tap(BTN_FX); assert(page == PG_EQ);
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
     assert(page == PG_EQ && PV(P_SPK) == 0);
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
     assert(PV(P_SPK) == 2);                    /* preserve the EQ undo gesture */
-    for (first = 0; first < 2; first++) {
-        for (release = 0; release < 2; release++) {
-            uint32_t a = first ? BTN_EDIT : BTN_LFO, b = first ? BTN_LFO : BTN_EDIT;
-            page = PG_PLAY;
-            button(a, 1);
-            if (!first) assert(f_perf == 1u && page == PG_PLAY);
-            button(b, 1); assert(page == PG_PERF && !f_perf);
-            fm1_ms += 700u; buttons();
-            button(release ? a : b, 0); assert(page == PG_PERF && !f_perf);
-            button(release ? b : a, 0); assert(page == PG_PERF && !f_perf);
-            assert(PV(P_SPK) == 2);
-        }
-    }
-    for (effect = 0; effect < 4u; effect++) {
+    for (effect = 0; effect < 5u; effect++) {
         for (i = 0; i < NPG; i++) {
-            page = i; set.p[P_PERF] = (int16_t)effect;
-            button(BTN_LFO, 1); assert(f_perf == effect + 1u && page == i);
-            fm1_ms += 700u; buttons(); assert(f_perf == effect + 1u);
-            assert(!quiet());                  /* no flash saves while a frozen slice sounds */
-            button(BTN_LFO, 0); assert(!f_perf && page == i);
+            set.p[P_PERF] = (int16_t)effect;
+            dirty = 0; enable(1); assert(!dirty && f_perf == effect + 1u);
+            page = i;
+            assert(!quiet());                  /* active effects defer flash saves */
+            tap(BTN_LFO); assert(page == i && f_perf == effect + 1u);
+            button(BTN_LFO, 1); fm1_ms += 600u; buttons();
+            assert(page == i && f_perf == effect + 1u);
+            button(BTN_LFO, 0); assert(page == i && f_perf == effect + 1u);
+            enable(0); assert(!f_perf && !dirty);
+            page = i;
+            button(BTN_LFO, 1); fm1_ms += 600u; buttons(); button(BTN_LFO, 0);
+            assert(page == i && !f_perf);
         }
     }
     page = PG_PERF;
     set.p[P_PERF] = 0;
     host_enc[ENC_KNOB1] = 2; knobs();
     assert(PV(P_PERF) == 2);
+    enable(1); assert(f_perf == 3u);
+    host_enc[ENC_KNOB1] = 1; knobs(); assert(f_perf == 4u);
+    host_enc[ENC_KNOB1] = -1; knobs(); assert(f_perf == 3u);
+    enable(0); assert(!f_perf);
 #if BOARD_SMK37
     smk_undo(); assert(PV(P_PERF) == 0);
     smk_undo(); assert(PV(P_PERF) == 2);
 #endif
     set.steps[0][0] = 60; set.half = 1;
     settings_save(&set, sizeof set); app_init();
-    assert(sizeof set == 236 && PV(P_PERF) == 2 && set.steps[0][0] == 60 && set.half == 1 && !f_perf);
+    assert(sizeof set == 244 && PV(P_PERF) == 2 && set.steps[0][0] == 60 && set.half == 1 && !f_perf);
     set.p[P_PERF] = 32767;
     settings_save(&set, sizeof set); app_init();
     assert(PV(P_PERF) == 0);                    /* invalid stored selection falls back to REVERSE */
 
-    for (effect = 1; effect <= 4u; effect++) {
-        if (effect == 2u) continue;
+    for (effect = 3; effect <= 4u; effect++) {
         capture(0);
         for (i = 0; i < 400; i++) assert(perf_run(0, effect, 96) == 0);
     }
-    capture(256);
-    for (i = 0; i < 256; i++) {
-        int32_t y = perf_run(1234, 1, 96);
-        if (i >= 64u) assert(y == (int32_t)(256u - i) * 2);
+    for (i = 0; i < MEL_NZONES; i++) {
+        const mel_zone_t *z = &MEL_ZONE[i];
+        head_t forward, backward;
+        uint32_t j;
+        int16_t *samples = malloc(z->n * sizeof *samples);
+        assert(samples);
+        f_perf = 0; head_start(&forward, z, 0, 32767, z->root, 0);
+        head_seek(&forward, 0);
+        for (j = 0; j < z->n; j++) samples[j] = (int16_t)adpcm_next(&forward);
+        f_perf = 1; head_start(&backward, z, 1000, 32767, z->root, 0);
+        assert(backward.s[1] == samples[z->n - 1u]);
+        assert(backward.s[2] == samples[z->n - 2u]);
+        assert(backward.s[3] == samples[z->n - 3u]);
+        for (j = 3; j < z->n; j++) assert(adpcm_next(&backward) == samples[z->n - 1u - j]);
+        for (j = 0; j < 300u; j++) assert(adpcm_next(&backward) == 0);
+        free(samples);
     }
-    assert(perf_pos == 0 && perf_have == 256);
-    for (i = 0; i < 256; i++) {
-        int32_t y = perf_run(1234, 1, 96);
-        if (i >= 64u) assert(y == (int32_t)(256u - i) * 2);
+    f_perf = 0;
+    {
+        int32_t audio[512];
+        set.p[P_BSND] = 2; set.p[P_BOCT] = 0; apply();
+        f_perf = 1;
+        voice[0].note = 76; voice[0].gate = 1; ++voice[0].trig;
+#if BOARD_SMK37
+        voice[0].velg = 32767;
+#endif
+        app_audio(audio, 256);
+        assert(voice[0].h.reverse && voice[0].h2.reverse && voice[0].amp > 0);
+        for (i = 0; i < 600u; i++) app_audio(audio, 256);
+        assert(voice[0].ended && !voice[0].amp); /* complete recordings must stop, even with the key held */
+        f_perf = 0; app_audio(audio, 256);
+        assert(!voice[0].ended && !voice[0].h.reverse && !voice[0].h2.reverse && voice[0].amp > 0);
+        f_perf = 1; app_audio(audio, 256);
+        assert(voice[0].h.reverse && voice[0].h2.reverse && !voice[0].ended);
+        voice[0].gate = 0;
+        for (i = 0; i < 100u; i++) app_audio(audio, 256);
+        f_perf = 0; set.p[P_BSND] = 0; apply();
     }
     capture(256);
     for (i = 0; i < 384u; i++) {
@@ -114,12 +143,8 @@ int main(void)
     assert(perf_len == 96u && perf_have == 256u);
     capture(256); perf_run(0, 3, 100000u);
     assert(perf_len == 256u);                  /* tempo slices cannot read beyond recorded history */
-    capture(PERF_N + 100u); perf_run(0, 1, 96);
+    capture(PERF_N + 100u); perf_run(0, 3, 100000u);
     assert(perf_len == PERF_N);
-    for (i = 64; i < PERF_N; i++) {
-        int32_t y = perf_run(0, 1, 96);
-        assert(y >= 0 && y <= (int32_t)(PERF_N + 100u) * 2);
-    }
     capture(256);
     f_perf_inc = 0x80000000u / 128u;
     {
@@ -141,7 +166,7 @@ int main(void)
         }
         assert(directions == 3u && muted);
     }
-    for (effect = 1; effect <= 4u; effect++) {
+    for (effect = 2; effect <= 4u; effect++) {
         capture(256);
         for (i = 0; i < 200; i++) perf_run(10000, effect, 128);
         {
@@ -153,7 +178,7 @@ int main(void)
     }
     capture(0);
     for (i = 0; i < PERF_N; i++) perf_run(i & 1u ? 65535 : -65535, 0, 96);
-    for (effect = 1; effect <= 4u; effect++) {
+    for (effect = 2; effect <= 4u; effect++) {
         for (i = 0; i < 1000; i++) {
             int32_t y = perf_run(i & 1u ? 65535 : -65535, effect, 96);
             assert(y >= -65535 && y <= 65535);
@@ -178,12 +203,12 @@ int main(void)
         for (i = 1; i < 4u; i++) { set.p[P_SPK] = (int16_t)i; assert(stage_hash() != flat); }
     }
     page = PG_PERF;
-    for (i = 0; i < 4u; i++) {
+    for (i = 0; i < 5u; i++) {
         uint32_t ready;
         set.p[P_PERF] = (int16_t)i;
         f_perf = 0; ready = stage_hash();
         f_perf = i + 1u; assert(stage_hash() != ready);
     }
-    puts("Performance controls, chord order, persistence, reverse, tremolo, stutter, glitch and release: OK");
+    puts("FX navigation/ENABLE, idle LFO, persistence, complete sample reverse, tremolo, stutter, glitch and bypass: OK");
     return 0;
 }

@@ -1,26 +1,28 @@
-# FM-1: EDIT pages and all four momentary effects, with screenshots and isolated host audio.
+# FM-1: FX pages and all five performance effects, with screenshots and isolated host audio.
 100 keys 128
-200 hold 6 20
+200 hold 2 20
 300 shot
-400 hold 6 20
+400 hold 2 20
 500 shot
-600 hold 6 20
+600 hold 2 20
 700 shot
-800 btndown 5
-810 btndown 6
-830 btnup 6
-850 btnup 5
-1000 shot
-1100 hold 5 500
-1300 shot
-1700 enc 2 1
-1800 hold 5 500
-2000 shot
-2400 enc 2 1
-2500 hold 5 500
-2700 shot
-3100 enc 2 1
-3200 hold 5 500
-3400 shot
-3900 keys 0
-4500 end
+800 hold 2 20
+900 hold 2 20
+1000 hold 2 20
+1100 hold 2 20
+1500 shot
+1600 enc 4 1
+1900 shot
+2200 enc 2 1
+2500 shot
+2800 enc 2 1
+3100 shot
+3400 enc 2 1
+3700 shot
+3900 enc 2 1
+4000 enc 3 50
+4200 keys 2048
+4500 shot
+4700 enc 4 -1
+4900 keys 0
+5500 end

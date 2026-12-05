@@ -66,12 +66,13 @@ static int32_t web_enc_acc[WEB_NENC];
 static int32_t fm1_enc_take(uint32_t e) { int32_t d = web_enc_acc[e % WEB_NENC]; web_enc_acc[e % WEB_NENC] = 0; return d; }
 static uint32_t web_led[2];                     /* bit id: buttons 0..13, keys 14..40 */
 static uint32_t web_bg[2], web_bg_ns;
-static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+static void fm1_led_backlight(uint32_t buttons, uint32_t keys, uint32_t ns)
 {
     web_bg[0] = buttons;
     web_bg[1] = 0;
 #if !BOARD_SMK37
-    if (keys) { web_bg[0] |= 0xFFFFC000u; web_bg[1] = 0x1FFu; }
+    web_bg[0] |= keys << 14;
+    web_bg[1] = keys >> 18;
 #else
     (void)keys;
 #endif

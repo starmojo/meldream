@@ -30,7 +30,7 @@ int main(void)
     assert(MEL_NSETS == 8u);
     {
         uint64_t settings, system, keys;
-        assert(sizeof set == 236u && PV(P_BRIGHT) == 0);
+        assert(sizeof set == 244u && PV(P_BRIGHT) == 0);
         go_group(G_SETUP); go_group(G_SETUP); go_group(G_SETUP);
         assert(page == PG_LIGHTS);
         rotate(ENC_KNOB1, 50);

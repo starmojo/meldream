@@ -161,7 +161,7 @@ static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i) */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
 static volatile uint32_t smk_bg[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
 static volatile uint32_t smk_bg_level;           /* 0..4000: at most 1/8 duty, active indicators keep their level */
-static void fm1_led_backlight(uint32_t buttons, int keys, uint32_t ns)
+static void fm1_led_backlight(uint32_t buttons, uint32_t keys, uint32_t ns)
 {
     uint32_t i, mask[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
     (void)keys;                                /* the SMK has RGB pads instead of key LEDs */

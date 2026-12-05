@@ -15,16 +15,26 @@ This is a development version. A successful emulator test does not certify a har
 - **SELECT**: tempo, 40-240 BPM, on any page.
 - **HOME** on PLAY: cycle through all eight instruments.
 - **SEL / LAYER**: add a second instrument, with MIX, OCTAVE and DETUNE controls.
-- **EDIT**: cycle through TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH)
-  and EQ (SPEAKER). On EQ, hold for 0.6 seconds to switch to FLAT; hold again within five seconds to restore it.
-- **LFO**: hold to apply REVERSE, TREMOLO, STUTTER or GLITCH immediately; release to stop.
-  **LFO + EDIT** opens the selector; KNOB 1 chooses the effect. Release both buttons before playing the effect.
-  Reverse loops a captured fragment of up to 186 ms; stutter and glitch also use this shared capture.
+- **FX**: cycle through TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH),
+  EQ (SPEAKER), VIBRATO, ECHO, REVERB and PERFORM. On PERFORM, KNOB 1 chooses
+  REVERSE, TREMOLO, STUTTER, GLITCH or GLIDE; KNOB 3 (ENABLE) switches it on/off.
+  Reverse plays each note's complete stored sample backward, including both layers.
+  Stutter and glitch use a shared capture of up to 186 ms.
+  KNOB 2 sets GLIDE time, 0-2000 ms (default 0, no glide). GLIDE keeps chords polyphonic
+  and slides each new note from the preceding played note; its time is saved.
   See [performance effects](specs/effects.md) for timing and capture limits.
-- **FX**: VIBRATO, ECHO and REVERB. Hold FX for 0.6 seconds to bypass the pedals with echo/reverb trails.
+- Hold **FX** for 0.6 seconds to bypass VIBRATO, ECHO and REVERB with trails;
+  TAPE, WEAR, EQ and PERFORM remain independent.
+- **LFO**: currently unassigned. **EDIT**: on EQ, hold for 0.6 seconds to switch
+  to FLAT; hold again within five seconds to restore it. A short EDIT press does nothing.
 - **ENV / HOLD**: latch notes; hold for 0.6 seconds to toggle half speed.
 - **ARP**: arpeggiator; **SEQ**: 16 steps with up to four notes per step. PLAY starts or stops; REC records.
   Hold REC for one second to clear the pattern. SEL inserts a rest during stopped step recording.
+- **FM-1 OCT- + OCT+**: open SCALE. KNOB 1 enables the guide, KNOB 2 selects the root,
+  KNOB 3 selects one of 11 scales or modes. Scale keys use LIGHTS > BRIGHT; sounding notes outside
+  the scale still play and light normally. HOME returns to PLAY. Settings are remembered.
+  Single OCT buttons change octave on release; holding both five seconds still opens USB rescue.
+  See [scale lighting](specs/scales.md).
 - **GLO > LIGHTS** (third page): BRIGHT controls background lighting, 0-100%; AREA selects ALL,
   SETTINGS (section buttons), KEYS or SYSTEM (OCT+/-, PLAY/REC, SAVE and HOLD).
   Active indicators keep their brightness. SMK-37 uses RGB pads instead of key lights;
@@ -91,7 +101,9 @@ Open http://localhost:8790/ and press **Switch on** to enable sound.
 The SMK-37 emulator is at http://localhost:8790/smk37.html.
 Play with the mouse or computer keyboard. Turn knobs by dragging or scrolling:
 PRESETS chooses the instrument, ALGORITHM its variant and SELECT the tempo.
-On both emulators, hold **7** for LFO, press **5** for EDIT, or hold **7 + 5** for the effect selector.
+On both emulators, **8** cycles FX pages. On PERFORM, KNOB 1 selects an effect,
+KNOB 2 sets GLIDE time and KNOB 3 enables it. **7** (LFO) is unassigned;
+hold **5** (EDIT) on EQ to switch to FLAT or restore it.
 Serve the files over HTTP; do not open the HTML directly. This server is only reachable on your computer.
 
 PLAY and LAYER share the animated tunnels and dark theme on the device and in the emulator.
@@ -117,7 +129,7 @@ Browser settings are local to the browser and board, under Meldream-specific key
 Rebuild WASM after firmware changes. Run all browser checks with:
 
 ```sh
-node --test tests/web_settings_test.mjs tests/web_fx_icons_test.mjs tests/web_tape_ui_test.mjs tests/web_tunnel_test.mjs tests/web_performance_test.mjs tests/web_installer_test.mjs
+node --test tests/web_settings_test.mjs tests/web_fx_icons_test.mjs tests/web_scales_test.mjs tests/web_tape_ui_test.mjs tests/web_tunnel_test.mjs tests/web_performance_test.mjs tests/web_installer_test.mjs
 ```
 
 ## Firmware build and checks
@@ -136,7 +148,7 @@ BOARD=smk37 MODEL=mke sh build.sh
 
 Add `--release X.Y` for a release package. Every board keeps its fixed Meldream identity; version text is separate.
 Run `sh tests/run_host.sh` with a host C compiler for simulated audio and screens.
-Use `sh tests/run_host.sh tests/scripts/performance.txt` for EDIT pages and all four LFO effects (FM-1).
+Use `sh tests/run_host.sh tests/scripts/performance.txt` for FX pages and all five PERFORM effects (FM-1).
 After building all packages (FM-1 last), run `sh tests/run_tests.sh`.
 Protocol-only tests: `python tests/install_test.py`. Publication regression checks:
 `python tests/publish_web_test.py`. Build identity checks: `python tests/build_identity_test.py`.

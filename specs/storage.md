@@ -26,18 +26,26 @@ Existing flash addresses and protected ranges remain unchanged, including factor
 The first installation over another owner starts with defaults and an empty pattern. On SMK-37,
 the platform clears settings, blob sectors and slot headers when the owner differs. On FM-1,
 records with another magic are ignored and replaced only when Meldream saves to that area.
-The installer must state the reset before installation confirmation. No legacy data migration is provided.
+The installer must state the reset before installation confirmation. Data from another owner is not migrated.
 
-Only settings format 18 with the current parameter count and record size loads. Invalid parameter values
-use defaults; invalid variants reset to the first variant; invalid pattern notes become empty cells.
+Settings format 20 uses 52 parameters and a 244-byte record. Formats 18 (48 parameters,
+236 bytes) and 19 (51 parameters, 242 bytes) are migrated by inserting missing
+parameters before the pattern and per-bank data; existing settings, half-speed,
+pattern and per-bank controls are retained subject to normal validation.
+New scale parameters default to OFF, C, MAJOR; new GLIDE time defaults to 0 ms.
+The migrated record is saved automatically when silent outside SCALE.
+Invalid parameter values use defaults; invalid variants reset to the first variant;
+invalid pattern notes become empty cells.
 Versions 6-17 are rejected. The eight-bank sample replacement resets all previous settings and the pattern;
 old sound indices and per-bank controls are not migrated. Half-speed and the pattern must reset when no valid record loads.
-Subsequent updates retain valid Meldream records.
+Subsequent updates retain valid Meldream records. Other version/count/size combinations are rejected.
 
 The performance effect selector reuses parameter slot 35, formerly TUNE, which the
-previous firmware forced to zero on every load. Values 0-3 select REVERSE, TREMOLO,
-STUTTER and GLITCH; invalid values use REVERSE. The current format 18 uses a 236-byte record,
-including the eight banks and their per-bank controls. A running effect is not saved.
+previous firmware forced to zero on every load. Values 0-4 select REVERSE, TREMOLO,
+STUTTER, GLITCH and GLIDE; invalid values use REVERSE. The record includes the eight banks
+and their per-bank controls. A running effect is not saved. Scale parameters occupy
+slots 48-50; invalid values fall back independently to OFF, C and MAJOR.
+GLIDE time uses slot 51, 0-2000 ms, with invalid values falling back to 0.
 
 Browser settings use `meldream-emu-settings` and `meldream-emu-smk37-settings`.
 The browser does not import the previous firmware's keys or delete them. The master level, language and

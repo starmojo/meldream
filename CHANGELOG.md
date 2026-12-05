@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Consolidated TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB and PERFORM under FX.
+  PERFORM uses KNOB 1 for effect selection, KNOB 2 for GLIDE time and KNOB 3 for
+  runtime ENABLE. LFO is unassigned; EDIT retains the hold-to-FLAT shortcut on EQ.
+- Added polyphonic GLIDE to PERFORM. KNOB 2 adjusts transition time,
+  0-2000 ms, default 0. Both layers glide; other notes in a chord remain independent.
+- Made FM-1 scale lighting follow LIGHTS > BRIGHT, including off at zero,
+  while sounding-note indicators retain their normal brightness.
+- Replaced the frozen-fragment reverse with complete per-note sample playback
+  backward, including both layers and notes played after enabling the effect.
+  Decoded checkpoint caches preserve the original samples without extra sample banks.
+- Enlarged the reverb, echo and vibrato indicators on PLAY/LAYER for both models.
+- Added the FM-1 SCALE menu on OCT- + OCT+: enable, root and 11 scales/modes.
+  Scale keys stay lit alongside sounding notes; all notes still play normally.
+  Single octave buttons now act on release; the five-second USB rescue remains available.
+- Saved scale preferences and GLIDE time in format 20, migrating formats 18/19 settings and patterns
+  without resetting them. Added scale, lighting and settings-migration regression checks.
+
 ## 1.0.1 — 2026-12-04
 
 - Fixed the hardware display retaining the old artwork: FM-1 and SMK-37 now share

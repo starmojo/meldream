@@ -45,9 +45,9 @@ Every control on the surface does one thing, always. A light means something is 
 | Pitch wheel / mod wheel | the motor (+-2 semitones) / the vibrato's DEPTH, from the page's value (down) to 100% (up), and its MIX to fully wet |
 | PEDAL jack | sustain (either kind of pedal) |
 | PATCH, SCALE, NOTE REPEAT, FX, PARA, GLOBE, CHORD, ARP, SEQ, SEQ PLAY, SEQ REC, BT, OCTAVE- / + | the FM-1's HOME, SEL, LFO, FX, EDIT, GLO, ENV, ARP, SEQ, PLAY, REC, SAVE, OCT- / + |
-| NOTE REPEAT, held | the selected momentary REVERSE, TREMOLO, STUTTER or GLITCH; release to stop |
-| NOTE REPEAT + PARA | open the effect selector; K5 selects the effect; release both buttons to arm it |
-| PARA | TAPE, WEAR and EQ pages; held on EQ: FLAT, repeat within 5 s to restore |
+| FX | cycle TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB, PERFORM; on PERFORM: K5 selects the effect, K6 sets GLIDE time (0-2000 ms, default 0), K7 enables it |
+| NOTE REPEAT | currently unassigned |
+| PARA | held on EQ: FLAT, repeat within 5 s to restore; short press unassigned |
 | KNOB BANK held at power-on | the panel check |
 | OCTAVE- held at power-on | the USB rescue |
 | OCTAVE- and OCTAVE+ held 5 s | restart into the USB rescue |

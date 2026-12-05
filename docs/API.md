@@ -97,6 +97,7 @@ prev = keys;
 | --- | --- |
 | `fm1_led_key(id, on)` | a button (`BTN_...`) or a key (`KEY_LED(k)`, k = 0..26) lit or not |
 | `fm1_led_key_glow(id, on)` | the same LED dimly (~1/24): "there is something here" (landmarks, a step that is set) |
+| `fm1_led_backlight(buttons, keys, ns)` | background masks for buttons and 27 FM-1 keys (bit k = key k), at the shared brightness pulse; SMK-37 ignores the key mask |
 | `fm1_led[col]`, `fm1_led_dim[col]` | the raw layers, for many LEDs at once (see `hal/fm1_input.h`) |
 
 ## Screen

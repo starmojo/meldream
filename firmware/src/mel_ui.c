@@ -197,7 +197,7 @@ static void draw_header(int sounding)
         lamp(&x, xe, "HOLD", C_LAMP, hold);
         lamp(&x, xe, "HALF", C_LAMP, set.half);
         lamp(&x, xe, "FX", C_INK, !by_fx);          /* (the sections that are in) */
-        lamp(&x, xe, "LFO", C_LAMP, f_perf != 0u);
+        lamp(&x, xe, "PERF", C_LAMP, f_perf != 0u);
     }
     cv_rect(0, 23, 240, 1, C_BODY2);
     cv_blit(0, 0);
@@ -233,6 +233,16 @@ static void stage_perf(void)
     int32_t py = 56;
     uint16_t color = f_perf ? C_OXIDE2 : C_INK2;
     tx_c(120, 0, &F20, N_PERF[effect], C_INK);
+    if (effect == 4u) {
+        char s[16];
+        int32_t end = 20 + PV(P_GLIDE) / 10;
+        put(put_int(s, PV(P_GLIDE), 0), " ms");
+        tx_c(120, 26, &F16, s, C_INK);
+        thick(12, 72, end, 50, 2, color);
+        thick(end, 50, 228, 50, 2, color);
+        tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "KNOB 3: ENABLE", color);
+        return;
+    }
     for (x = 0; x < 224u; x++) {
         uint32_t at = x;
         int32_t y;
@@ -250,7 +260,7 @@ static void stage_perf(void)
         int32_t cx = 10 + (int32_t)(effect == 0u ? 220u - cursor : cursor);
         thick(cx, 30, cx, 81, 1, C_LAMP);
     }
-    tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "HOLD LFO TO PLAY", color);
+    tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "KNOB 3: ENABLE", color);
 }
 
 static void stage_wear(void)                    /* WEAR: a phrase of wave, the master and the worn copy */
@@ -407,6 +417,16 @@ static void stage_lights(void)
 #endif
 }
 
+static void stage_scale(void)
+{
+    tx(12, 8, &F16, "GUIDE", C_INK2);
+    tx(92, 8, &F16, N_ON[PV(P_SCALE)], C_INK);
+    tx(12, 36, &F16, "ROOT", C_INK2);
+    tx(92, 36, &F16, N_ROOT[PV(P_ROOT)], C_INK);
+    tx(12, 64, &F16, N_MODE[PV(P_MODE)], C_INK);
+    tx(12, 92, &F16, "ALL NOTES STILL PLAY", C_INK2);
+}
+
 static void stage_sounds(void)                  /* SOUNDS: every sound's PLAY, the one playing lit */
 {
     static const char *const HEAD[NPLAY] = {"TONE", "PITCH", "ATK", "REL"};
@@ -541,7 +561,8 @@ static int stage_moves(void)                    /* does the stage need drawing a
 static void draw_stage(void)
 {
     static void (*const STAGE[NPG])(void) = {stage_tunnel, stage_tunnel, stage_tape, stage_wear, stage_eq, stage_vib, stage_echo,
-                                             stage_verb, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq, stage_perf};
+                                             stage_verb, stage_perf, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq,
+                                             stage_scale};
     cv_begin(240, STAGE_H, C_BODY);
     if (page == PG_PLAY || page == PG_LAYER) {
         stage_tunnel();
@@ -551,7 +572,7 @@ static void draw_stage(void)
     }
     cv_oy = (STAGE_H - 108) / 2;
     STAGE[page]();
-    if (PG_GROUP[page] == G_FX && by_fx) {
+    if (page >= PG_VIB && page <= PG_VERB && by_fx) {
         rrect(40, 40, 160, 24, 6, C_INK);
         tx_c(120, 42, &F20, "FX OUT", C_BODY);
     }
@@ -575,6 +596,7 @@ static void draw_tapes(uint32_t base, int force)
             if (voice[v].busy && voice[v].note == note && (uint32_t)voice[v].amp > a)
                 a = (uint32_t)voice[v].amp;
         lit[k] = (uint8_t)(!a ? 0u : PV(P_LEN) ? 1u + (TAPE_LEN - (t > TAPE_LEN ? TAPE_LEN : t)) * 23u / TAPE_LEN : 24u);
+        if (scale_key(note) && lit[k] < 8u) lit[k] = 8u;
         sig = (sig ^ lit[k]) * 16777619u;
     }
     if (sig == tapes_sig && !force)

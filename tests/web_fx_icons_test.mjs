@@ -14,8 +14,8 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   const seed = new Uint8Array(initial.memory.buffer, initial.web_settings(), initial.web_settings_len()).slice();
   const icons = ex => {
     const fb = new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240);
-    return [94, 104, 115].map(y => fb.slice(240 * (24 + y), 240 * (24 + y + 9))
-      .filter((_, index) => index % 240 >= 224 && index % 240 < 237));
+    return [60, 82, 104].map(y => fb.slice(240 * (24 + y), 240 * (24 + y + 18))
+      .filter((_, index) => index % 240 >= 210 && index % 240 < 237));
   };
   const brightness = pixels => pixels.reduce((sum, c) => sum + (c >> 11) + ((c >> 6) & 31) + (c & 31), 0);
   async function load(mixes) {

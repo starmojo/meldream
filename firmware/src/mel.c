@@ -5,17 +5,15 @@
  * the screen, settings).
  *
  * The panel: a button is a section; pressed again it turns its pages; SELECT adjusts tempo. On every page the
- * four knobs do what the screen's aluminium plate says (on FX pages the last one is always MIX).
+ * four knobs do what the screen's aluminium plate says.
  *   HOME   PLAY    the M400: TONE, PITCH (semitones), ATTACK, RELEASE (each sound its own: SETUP's SOUNDS);
  *                  HOME again: the next sound
  *   SEL    LAYER   a second sound on the same tape's other track: SOUND (OFF or any bank), MIX (between the two), OCTAVE,
  *                  DETUNE; on its page SEL again turns the SOUND (lit: a layer sounds)
- *   LFO    momentary REVERSE, TREMOLO, STUTTER or GLITCH; press: in, release: out, on any page
- *          + EDIT opens the effect selector; the chord suppresses the effect until both buttons are released
- *   FX     FX      VIBRATO: RATE DEPTH TONE MIX - ECHO: TIME REPEATS TONE MIX - REVERB: SIZE TONE PRE MIX
+ *   LFO    unassigned
+ *   FX     FX      TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB, PERFORM (effect, GLIDE time, ENABLE)
  *          held    FX held 0.6 s: FX out / in (the EQ stays; lit: in, dark: out)
- *   EDIT   TAPE    WOW, FLUTTER, DRIVE, HISS; again WEAR: AGE, DROPOUT, DRIFT, CRUSH; again EQ: SPEAKER
- *          held    on EQ only, 0.6 s: FLAT (again, soon: as it was)
+ *   EDIT   held on EQ only, 0.6 s: FLAT (again, soon: as it was); a tap is unassigned
  *   GLO    SETUP   LENGTH (a note: as long as held / 8 s,
  *                  as on the M400), SCREEN (the old-tape look / clean), COLOUR; the SMK-37: VELOCITY (how much
  *                  how hard you play changes the level; 0: none)
@@ -29,7 +27,7 @@
  *   ENV    HOLD    the notes stay after you let go; the next chord replaces them
  *          held    ENV held 0.6 s: HALF SPEED on / off (as the M4000D's switch): the motor at half speed, the tapes an
  *                  octave down and twice as long, its wow and flutter slower; it slows down and speeds up in ~0.4 s
- *   OCT- OCT+   SAVE (it also saves itself)
+ *   OCT- OCT+   FM-1: together opens SCALE; separately changes octave on release; held 5 s: USB rescue
  *   USB-MIDI notes in (any channel), sustain pedal, mod wheel = the vibrato's DEPTH, pitch bend = the motor (+-2 semitones)
  *   SMK-37 (BOARD_SMK37, SMK37.md): the 37 keys with velocity, the pads, faders, wheels and pedal on top: mel_smk.h
  *
@@ -62,6 +60,7 @@ typedef struct {
 
 /* ---- the sound (the audio ISR: no flash writes, no screen) */
 #define NV 12u                                  /* voices */
+#define KEY0 53u                                /* key 0 = F3 */
 #define SUB 32u                                 /* frames between envelope / pitch updates */
 #define ONE (1 << 24)                           /* the envelope's full level */
 #define TAPE_LEN (8u * MEL_RATE)                /* 8 s of tape, in tape samples */
@@ -88,6 +87,9 @@ typedef struct {                                /* a head on a tape: the decoder
     int32_t bk;                                 /* (a zone that darkens) that one-pole's coefficient now, Q15: 3 x the floor at the strike,
                                                  * from 0.1 s darkening to the zone's floor (lpred) in ~0.5 s, as Erik37's */
     uint32_t age;                               /* (a zone that darkens) frames since the strike */
+    uint32_t reverse, rpos, rblock, fade;
+    int32_t last, from;
+    int16_t reverse_pcm[MEL_CK];                /* decode one checkpoint forward, then read it backward */
     int32_t up, u1, u2;                         /* a note well above its tape's root: two one-poles (coefficient up,
                                                  * Q15; 0: none) at the tape's own band, so the hiss and breath its
                                                  * speeding up raised above it go (blind test, 2026-10-30) */
@@ -102,6 +104,9 @@ static struct {
     uint8_t ended, set, layer;                  /* ISR: the tape ran out; the sound its heads read (layer 0: none) */
     int8_t loct;                                /* ISR: the layer's octave */
     int32_t det, drift;                         /* ISR: this key's own pitch; the voice's slow wander (DRIFT) */
+    volatile int32_t glide_from16;              /* main -> ISR: previous played note relative to this note */
+    volatile int32_t glide16;                   /* ISR -> UI: remaining pitch offset, 1/16 cents */
+    uint32_t glide_left;                        /* ISR: remaining SUB blocks */
     head_t h, h2;                               /* the sound (PRESETS) and the layer (SEL) */
 #if BOARD_SMK37
     int32_t velg;                               /* main: the key's velocity, the tape's level (Q15, mel_smk.h) */
@@ -112,6 +117,7 @@ static volatile uint32_t tpos[128];             /* ISR: where each key's tape is
 static volatile uint8_t p_sound, p_tape8, p_layer;   /* main -> ISR (one writer each); layer 0 off, else sound + 1 */
 static volatile int32_t p_bend16, p_drift, p_mod, p_atk, p_relk, p_loct, p_ldet16, p_ga, p_gb;
 static volatile uint8_t p_half;                 /* main -> ISR: HALF SPEED */
+static volatile uint32_t f_perf, p_glide_blocks; /* 0 off; 1 reverse, 2 tremolo, 3 stutter, 4 glitch, 5 glide */
 static int32_t motor16;                         /* ISR: the motor's speed, 0 (full) .. -19200 (half: an octave, 1/16 cents) */
 static int32_t pno16;                           /* ISR: the piano's pitch LFO now (LOFI KEYS: a slow sine), 1/16 cents */
 
@@ -163,7 +169,7 @@ static const mel_zone_t *zone_of(uint32_t set, uint32_t note)
 static const int8_t BLK_FILT[16][2] = {
     {0, 0}, {60, 0}, {122, -60}, {115, -52}, {126, -63}, {124, -61}, {118, -58}, {108, -52},
     {98, -55}, {88, -50}, {76, -46}, {60, -40}, {40, -36}, {16, -32}, {30, 0}, {-30, -24}};
-static int32_t adpcm_next(head_t *h)
+static int32_t adpcm_forward(head_t *h)
 {
     const mel_zone_t *z = h->z;
     uint32_t b, code;
@@ -223,15 +229,10 @@ static int32_t adpcm_next(head_t *h)
     return h->pred;
 }
 
-/* put a head on tape t samples in (MEL_RATE's; past the end of the recording: round its loop) */
-static void head_start(head_t *h, const mel_zone_t *z, uint32_t t, int32_t gain, uint32_t note, uint32_t upcut)
+static void head_seek(head_t *h, uint32_t p)
 {
-    uint32_t p, k, ck;
-    t >>= z->sh;                                /* (in the zone's own samples from here) */
-    p = t < z->n ? t : z->ls + (t - z->ls) % (z->n - z->ls);
-    h->z = z;
-    k = p / MEL_CK;
-    ck = MEL_CKS[z->ck + k];
+    const mel_zone_t *z = h->z;
+    uint32_t k = p / MEL_CK, ck = MEL_CKS[z->ck + k];
     h->pos = k * MEL_CK;
     if (z->kind == 2u) {
         h->pred = (int8_t)ck;
@@ -241,6 +242,37 @@ static void head_start(head_t *h, const mel_zone_t *z, uint32_t t, int32_t gain,
         h->pred = (int16_t)(ck & 0xFFFFu);
         h->idx = z->kind ? (int32_t)(ck >> 16) : (int16_t)(ck >> 16);   /* (IMA: its step index; blocks: s2) */
     }
+}
+
+static int32_t adpcm_next(head_t *h)
+{
+    uint32_t block, i, count;
+    if (!h->reverse) return adpcm_forward(h);
+    if (h->rpos >= h->z->n) return 0;
+    block = h->rpos / MEL_CK;
+    if (block != h->rblock) {
+        head_seek(h, block * MEL_CK);
+        count = h->z->n - block * MEL_CK;
+        if (count > MEL_CK) count = MEL_CK;
+        for (i = 0; i < count; i++) h->reverse_pcm[i] = (int16_t)adpcm_forward(h);
+        h->rblock = block;
+    }
+    return h->reverse_pcm[h->rpos-- % MEL_CK];
+}
+
+/* put a head on tape t samples in; reverse plays the complete recording once, from its end */
+static void head_start(head_t *h, const mel_zone_t *z, uint32_t t, int32_t gain, uint32_t note, uint32_t upcut)
+{
+    uint32_t p;
+    t >>= z->sh;
+    p = t < z->n ? t : z->ls + (t - z->ls) % (z->n - z->ls);
+    h->z = z;
+    h->reverse = f_perf == 1u;
+    h->rpos = z->n - 1u;
+    h->rblock = (uint32_t)-1;
+    h->fade = 0;
+    h->last = h->from = 0;
+    head_seek(h, p);
     h->frac = 0;
     h->gain = gain;
     h->dg = ONE;
@@ -269,6 +301,8 @@ static uint32_t layer_note(uint32_t note, int32_t oct)   /* the layer's note, OC
 static void voice_head(uint32_t vi)             /* the heads on the current sound's and layer's tracks, where the tape is */
 {
     uint32_t st = p_sound % MEL_NSETS, ly = p_layer, note = voice[vi].note;
+    uint32_t direction_changed = voice[vi].h.reverse != (f_perf == 1u);
+    int32_t last = voice[vi].h.last, last2 = voice[vi].h2.last;
     int32_t g = G_TAPE;                         /* every key as loud (a level of its own per key, as a Mellotron's
                                                  * tapes, was heard as jumps), but the flute's, as release 1.0 */
     if (MEL_ZONE[MEL_SET_Z0[st]].kind == 3u)
@@ -283,6 +317,10 @@ static void voice_head(uint32_t vi)             /* the heads on the current soun
     if (ly)                                     /* (the same tape, another track: as the M400's A B C) */
         head_start(&voice[vi].h2, zone_of((ly - 1u) % MEL_NSETS, layer_note(note, p_loct)), tpos[note], g,
                    layer_note(note, p_loct), MEL_SET_UPCUT[(ly - 1u) % MEL_NSETS]);
+    if (direction_changed) {
+        voice[vi].h.from = last; voice[vi].h.fade = 64u;
+        if (ly) { voice[vi].h2.from = last2; voice[vi].h2.fade = 64u; }
+    }
 }
 
 static int struck(void)                        /* the piano is on either track: a key strikes anew */
@@ -294,7 +332,9 @@ static void voice_start(uint32_t vi)
 {
     uint32_t note = voice[vi].note, hsh = note * 2654435761u;
     voice[vi].det = (int32_t)(hsh >> 24) - 128;   /* this key's tape: its own tuning (DRIFT) */
-    if (struck())
+    voice[vi].glide16 = f_perf == 5u && p_glide_blocks ? voice[vi].glide_from16 : 0;
+    voice[vi].glide_left = voice[vi].glide16 ? p_glide_blocks : 0u;
+    if (struck() || f_perf == 1u)
         tpos[note] = 0;                         /* the piano (on either track): a new strike, its tape from the start */
     voice_head(vi);
     voice[vi].amp = 0;
@@ -387,6 +427,11 @@ static uint32_t head_run(head_t *h, uint32_t step, int32_t *acc, uint32_t n, int
             h->lp += (e + ((e >> 31) & 32767)) >> 15;
             y = h->lp;
         }
+        if (h->fade) {
+            y += (h->from - y) * (int32_t)h->fade / 64;
+            --h->fade;
+        }
+        h->last = y;
         acc[i] += (y * g) >> 15;
     }
     h->frac = frac;
@@ -412,6 +457,11 @@ static void voice_sub(uint32_t vi, int32_t *mix, int32_t *mixt, int32_t g16, int
     if (!voice[vi].busy)
         return;
     note = voice[vi].note;
+    if (voice[vi].h.reverse != (f_perf == 1u)) {
+        tpos[note] = 0;
+        voice[vi].ended = 0;
+        voice_head(vi);
+    }
     a0 = voice[vi].amp;
     if (voice[vi].gate && !voice[vi].ended)
         a1 = a0 + atk > ONE ? ONE : a0 + atk;  /* the head meets the tape (ATTACK) */
@@ -429,6 +479,14 @@ static void voice_sub(uint32_t vi, int32_t *mix, int32_t *mixt, int32_t g16, int
     voice[vi].drift += (int32_t)(rnd() >> 29) - 4;   /* a slow wander (~0.7 s) */
     voice[vi].drift -= voice[vi].drift >> 10;
     c16 = g16 + voice[vi].det * drift / 32 + ((voice[vi].drift * drift) >> 6);   /* DRIFT: keys +-25 ct, wander +-9 ct */
+    if (f_perf != 5u || !p_glide_blocks) {
+        voice[vi].glide16 = 0;
+        voice[vi].glide_left = 0;
+    } else if (voice[vi].glide_left) {
+        c16 += voice[vi].glide16;
+        voice[vi].glide16 -= voice[vi].glide16 / (int32_t)voice[vi].glide_left;
+        --voice[vi].glide_left;
+    }
     for (i = 0; i < SUB; i++)
         acc[0][i] = acc[1][i] = 0;
     if (voice[vi].layer) {                      /* the sound and the layer, MIX between them */
@@ -449,6 +507,9 @@ static void voice_sub(uint32_t vi, int32_t *mix, int32_t *mixt, int32_t g16, int
         mixt[i] += (acc[1][i] * (a >> 9)) >> 15;
     }
     voice[vi].amp = a1;
+    if (voice[vi].h.reverse && voice[vi].h.rpos >= voice[vi].h.z->n &&
+        (!voice[vi].layer || voice[vi].h2.rpos >= voice[vi].h2.z->n))
+        voice[vi].ended = 1;
     if (tpos[note] + ran >= TAPE_LEN) {
         tpos[note] = TAPE_LEN;                  /* (without 8 SEC the tape loops; it rewinds 8 s at most) */
         if (p_tape8)
@@ -543,12 +604,15 @@ static uint8_t smk_solo;                        /* pad 7 / 15 held: only the sou
 static void smk_init(void);
 #endif
 static uint32_t ages;
+static uint32_t glide_prev_note = 255u;         /* main: order of actual note starts, including MIDI/ARP/SEQ */
 
 static uint32_t t_hit;                         /* last note start for the ECHO and REVERB graphs */
 static void note_on(uint32_t note)
 {
     uint32_t v, pick = 0, best = 0xFFFFFFFFu;
+    uint32_t previous = glide_prev_note;
     int st = struck();
+    glide_prev_note = note;
     t_hit = fm1_ms;
     for (v = 0; v < NV && !st; v++)         /* its own voice still sounding: the tape just goes on (the piano: a
                                                  * new strike in a voice of its own, the last one dying away) */
@@ -563,6 +627,7 @@ static void note_on(uint32_t note)
         if (score < best) { best = score; pick = v; }
     }
     voice[pick].note = (uint8_t)note;
+    voice[pick].glide_from16 = previous < 128u ? ((int32_t)previous - (int32_t)note) * 1600 : 0;
     voice[pick].age = ++ages;
 #if BOARD_SMK37
     {                                           /* a key or MIDI: its velocity; ARP: the last one struck; SEQ: all of
@@ -621,9 +686,12 @@ enum {
     P_SLEN, P_SGATE, P_STEP, P_SWING,           /* SEQ */
     P_PMODE,                                    /* SETUP: SOUNDS (PLAY: each sound its own, or one for all) */
     P_COLOR,                                    /* SETUP: the screen's colour, the FM-1's buttons' */
-    NP
+    P_SCALE, P_ROOT, P_MODE,                    /* FM-1: scale lighting */
+    P_GLIDE,                                   /* PERFORM: portamento time, ms */
+    NP,
+    P_PERFON = NP                              /* runtime control: never part of stored parameters */
 };
-static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
+static const int16_t PINFO[NP + 1][4] = {       /* lo, hi, default, step; last control is not saved */
     {0, MEL_NSETS - 1, 0, 1}, {-2, 2, 0, 1},
     {0, 100, 72, 1}, {-12, 12, 0, 1}, {0, 100, 4, 1}, {0, 100, 18, 1},
     {0, MEL_NSETS, 0, 1}, {0, 100, 50, 1}, {-1, 1, 0, 1}, {0, 30, 0, 1},
@@ -633,14 +701,17 @@ static const int16_t PINFO[NP][4] = {           /* lo, hi, default, step */
     {0, 100, 38, 1}, {0, 100, 35, 1}, {0, 100, 45, 1}, {0, 100, 0, 1},
     {0, 100, 55, 1}, {0, 100, 45, 1}, {0, 1, 1, 1}, {0, 100, 34, 1},
     {0, 3, 0, 1}, {0, 100, 50, 1}, {0, 100, 0, 1}, {0, 3, 0, 1},
-    {40, 240, 90, 1}, {0, 3, 0, 1}, {0, 1, 0, 1}, {0, 1, 1, 1},
+    {40, 240, 90, 1}, {0, 4, 0, 1}, {0, 1, 0, 1}, {0, 1, 1, 1},
     {0, 4, 0, 1}, {0, 5, 3, 1}, {1, 3, 1, 1}, {10, 100, 60, 5},
     {1, 16, 16, 1}, {10, 100, 80, 5}, {0, 15, 0, 1}, {0, 100, 0, 5},
     {0, 1, 1, 1},
     {0, 5, 0, 1},
+    {0, 1, 0, 1}, {0, 11, 0, 1}, {0, 10, 0, 1},
+    {0, 2000, 0, 10},
+    {0, 1, 0, 1},
 };
 
-#define SET_VER 18u                             /* Updated sample banks; previous sound identities are incompatible */
+#define SET_VER 20u                             /* GLIDE time; formats 18 and 19 are migrated on load */
 #define NPLAY 4u                                /* PLAY's TONE PITCH ATTACK RELEASE: each sound its own */
 typedef struct {
     uint8_t ver, np, half, rsv;                 /* half: HALF SPEED */
@@ -651,7 +722,21 @@ typedef struct {
 } mel_set_t;
 
 static mel_set_t set;
-#define PV(i) ((int32_t)set.p[i])
+#define PV(i) ((i) == P_PERFON ? (int32_t)(f_perf != 0u) : (int32_t)set.p[i])
+static const char *const N_ROOT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *const N_MODE[11] = {"MAJOR", "NAT MINOR", "HARM MINOR", "MELO MINOR", "MAJ PENT", "MIN PENT",
+                                     "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYDIAN", "LOCRIAN"};
+static int scale_key(uint32_t note)
+{
+#if BOARD_SMK37
+    (void)note;
+    return 0;
+#else
+    static const uint16_t mask[11] = {0xAB5, 0x5AD, 0x9AD, 0xAAD, 0x295, 0x4A9,
+                                      0x6AD, 0x5AB, 0xAD5, 0x6B5, 0x56B};
+    return PV(P_SCALE) && (mask[PV(P_MODE)] >> ((note + 12u - (uint32_t)PV(P_ROOT)) % 12u) & 1u);
+#endif
+}
 static const char *const N_COLOR[6] = {"MINT", "BLUE", "PURPLE", "ORANGE", "GREY", "BLACK"};
 static const uint16_t COLOR_PAL[6][3] = {      /* COLOUR: the screen's lamps, their print on the body, what runs; after
                                                  * the FM-1's buttons (Black & Green and White & Green: MINT; White &
@@ -673,11 +758,19 @@ static void lights_apply(void)
     uint32_t system = (1u << BTN_OCT_DOWN) | (1u << BTN_OCT_UP) | (1u << BTN_PLAY) | (1u << BTN_REC) |
                       (1u << BTN_SAVE) | (1u << BTN_ENV);
     uint32_t mode = (uint32_t)PV(P_LIGHTS);
+    uint32_t keys = mode == LIGHT_KEYS || mode == LIGHT_ALL ? (1u << 27) - 1u : 0u;
 #if BOARD_SMK37
     system |= (1u << BTN_KNOB_BANK) | (1u << BTN_FADER_BANK) | (1u << BTN_LEFT) | (1u << BTN_RIGHT);
+#else
+    if (PV(P_SCALE)) {
+        uint32_t k, base = (uint32_t)((int32_t)KEY0 + 12 * PV(P_OCT) + PV(P_PITCH));
+        keys = 0;
+        for (k = 0; k < 27u; k++)
+            if (scale_key(base + k)) keys |= 1u << k;
+    }
 #endif
     fm1_led_backlight(mode == LIGHT_SETUP ? setup : mode == LIGHT_SYSTEM ? system : mode == LIGHT_ALL ? setup | system : 0u,
-                      mode == LIGHT_KEYS || mode == LIGHT_ALL, (uint32_t)PV(P_BRIGHT) * 40u);
+                      keys, (uint32_t)PV(P_BRIGHT) * 40u);
 }
 static int32_t echo_ms(int32_t v) { return 60 + v * v * 940 / 10000; }   /* TIME: finer where it is short */
 static void apply(void)                         /* the parameters -> the sound */
@@ -701,6 +794,7 @@ static void apply(void)                         /* the parameters -> the sound *
     p_layer = (uint8_t)PV(P_BSND);
     p_tape8 = (uint8_t)PV(P_LEN);
     p_half = set.half;
+    p_glide_blocks = ((uint32_t)PV(P_GLIDE) * FS + 1000u * SUB - 1u) / (1000u * SUB);
 #if BOARD_SMK37
     smk_vsens = (uint32_t)PV(P_VEL);
 #endif
@@ -736,7 +830,6 @@ static void apply(void)                         /* the parameters -> the sound *
 }
 
 /* ---- text */
-#define KEY0 53u                                /* key 0 = F3 */
 #if BOARD_SMK37
 #define KEY_VEL(k) (fm1_in.key_vel[SMK_KEY_F3 + (k)])   /* (the SMK's middle keys: keybed 5..31) */
 #define UNDO_NOTE(pid, v) smk_undo_note(pid, v)
@@ -759,28 +852,29 @@ static char *put_int(char *p, int32_t v, int sign)
 }
 
 /* ---- the pages: a button is a section (a group of pages); its knobs, what they show */
-enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_EQ, PG_VIB, PG_ECHO, PG_VERB, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP, PG_SEQ,
-       PG_PERF, NPG };
-enum { G_PLAY, G_LAYER, G_EDIT, G_FX, G_PERF, G_SETUP, G_ARP, G_SEQ, NG };
-static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_EDIT, G_EDIT, G_EDIT, G_FX, G_FX, G_FX, G_SETUP, G_SETUP, G_SETUP, G_ARP,
-                                      G_SEQ, G_PERF};
-static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_VIB, PG_PERF, PG_SETUP, PG_ARP, PG_SEQ};
-static const uint8_t G_COUNT[NG] = {1, 1, 3, 3, 1, 3, 1, 1};
-static const char *const G_NAME[NG] = {"PLAY", "LAYER", "EDIT", "FX", "LFO", "SETUP", "ARP", "SEQ"};
-static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "EQ", "VIBRATO", "ECHO", "REVERB", "SETUP",
-                                         "SOUNDS", "LIGHTS", "ARP", "SEQ", "PERFORM"};
-enum { F_NUM, F_ST, F_DB, F_CT, F_PCT, F_EMS, F_VHZ, F_X, F_STEP, F_BPM, F_SND, F_OCT, F_ENUM };
+enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_EQ, PG_VIB, PG_ECHO, PG_VERB, PG_PERF, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP,
+       PG_SEQ, PG_SCALE, NPG };
+enum { G_PLAY, G_LAYER, G_FX, G_SETUP, G_ARP, G_SEQ, G_SCALE, NG };
+static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX, G_SETUP, G_SETUP, G_SETUP,
+                                      G_ARP, G_SEQ, G_SCALE};
+static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_SETUP, PG_ARP, PG_SEQ, PG_SCALE};
+static const uint8_t G_COUNT[NG] = {1, 1, 7, 3, 1, 1, 1};
+static const char *const G_NAME[NG] = {"PLAY", "LAYER", "FX", "SETUP", "ARP", "SEQ", "SCALE"};
+static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "EQ", "VIBRATO", "ECHO", "REVERB", "PERFORM",
+                                         "SETUP", "SOUNDS", "LIGHTS", "ARP", "SEQ", "SCALE"};
+enum { F_NUM, F_ST, F_DB, F_CT, F_PCT, F_EMS, F_VHZ, F_X, F_STEP, F_BPM, F_SND, F_OCT, F_ENUM, F_MS };
 typedef struct {
     uint8_t pid, fmt;
     const char *name;                           /* 0: no knob there */
     const char *const *names;                   /* F_ENUM */
 } ctl_t;
 static const char *const N_LEN[2] = {"HELD", "8 SEC"};
+static const char *const N_ON[2] = {"OFF", "ON"};
 static const char *const N_LOOK[2] = {"CLEAN", "TAPE"};
 static const char *const N_PMODE[2] = {"SHARED", "OWN"};
 static const char *const N_LIGHTS[4] = {"ALL", "SETTINGS", "KEYS", "SYSTEM"};
 static const char *const N_SPK[4] = {"FLAT", "LOWCUT", "BASS+", "HIGHCUT"};   /* (Felucca's, and HIGHCUT) */
-static const char *const N_PERF[4] = {"REVERSE", "TREMOLO", "STUTTER", "GLITCH"};
+static const char *const N_PERF[5] = {"REVERSE", "TREMOLO", "STUTTER", "GLITCH", "GLIDE"};
 static const char *const N_RTYPE[2] = {"HALL", "PLATE"};
 static const char *const ARP_MODE[5] = {"UP", "DOWN", "UP+DN", "RANDOM", "PLAYED"};
 static const char *const ARP_RATE[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
@@ -793,6 +887,7 @@ static const ctl_t CTL[NPG][4] = {
     {{P_VRATE, F_VHZ, "RATE", 0}, {P_VDEPTH, F_NUM, "DEPTH", 0}, {P_VTONE, F_NUM, "TONE", 0}, {P_VMIX, F_PCT, "MIX", 0}},
     {{P_ETIME, F_EMS, "TIME", 0}, {P_EFB, F_NUM, "REPEATS", 0}, {P_ETONE, F_NUM, "TONE", 0}, {P_EMIX, F_PCT, "MIX", 0}},
     {{P_RSIZE, F_NUM, "SIZE", 0}, {P_RTONE, F_NUM, "TONE", 0}, {P_RTYPE, F_ENUM, "TYPE", N_RTYPE}, {P_RMIX, F_PCT, "MIX", 0}},
+    {{P_PERF, F_ENUM, "EFFECT", N_PERF}, {P_GLIDE, F_MS, "GLIDE", 0}, {P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}},
     {{P_LEN, F_ENUM, "LENGTH", N_LEN}, {P_LOOK, F_ENUM, "SCREEN", N_LOOK}, {P_COLOR, F_ENUM, "COLOUR", N_COLOR},
 #if BOARD_SMK37
      {P_VEL, F_PCT, "VELOCITY", 0}},
@@ -804,7 +899,7 @@ static const ctl_t CTL[NPG][4] = {
     {{P_AMODE, F_ENUM, "MODE", ARP_MODE}, {P_ARATE, F_ENUM, "RATE", ARP_RATE}, {P_AOCT, F_X, "OCTAVES", 0},
      {P_AGATE, F_PCT, "GATE", 0}},
     {{P_SLEN, F_NUM, "LENGTH", 0}, {P_SGATE, F_PCT, "GATE", 0}, {P_STEP, F_STEP, "STEP", 0}, {P_SWING, F_PCT, "SWING", 0}},
-    {{P_PERF, F_ENUM, "EFFECT", N_PERF}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_SCALE, F_ENUM, "ENABLE", N_ON}, {P_ROOT, F_ENUM, "ROOT", N_ROOT}, {P_MODE, F_ENUM, "MODE", N_MODE}, {0, 0, 0, 0}},
 };
 static void fmt_val(const ctl_t *c, int32_t v, char *s)   /* a parameter as the plate shows it */
 {
@@ -814,6 +909,7 @@ static void fmt_val(const ctl_t *c, int32_t v, char *s)   /* a parameter as the 
     case F_CT: put(put_int(s, v, 1), " ct"); break;
     case F_PCT: put(put_int(s, v, 0), "%"); break;
     case F_EMS: put(put_int(s, echo_ms(v), 0), " ms"); break;
+    case F_MS: put(put_int(s, v, 0), " ms"); break;
     case F_VHZ: {
         char *p = put_int(s, MEL_LFO_HZ10[v] / 10, 0);
         *p++ = '.';
@@ -864,6 +960,7 @@ static void batt_poll(void)
 static void say(const char *s) { put(msg, s); t_msg = fm1_ms ? fm1_ms : 1; redraw |= 1u; }
 static void changed(uint32_t what)              /* a parameter changed: to the sound, saved soon; what = the knob (99: none) */
 {
+    if (f_perf) f_perf = (uint32_t)PV(P_PERF) + 1u;
     apply();
     dirty = 1;
     t_change = fm1_ms;
@@ -912,6 +1009,10 @@ static int set_param(uint32_t pid, int32_t v)   /* clamped to its range: 1 if it
     int32_t lo = PINFO[pid][0], hi = pid == P_STEP ? PV(P_SLEN) - 1 : PINFO[pid][1];
     v = v < lo ? lo : v > hi ? hi : v;
     if (v == PV(pid)) return 0;
+    if (pid == P_PERFON) {
+        f_perf = v ? (uint32_t)PV(P_PERF) + 1u : 0u;
+        return 1;
+    }
     set.p[pid] = (int16_t)v;
     return 1;
 }
@@ -943,6 +1044,18 @@ static void app_init(void)
     uint32_t k;
     static mel_set_t s;
     int loaded = !settings_load(&s, sizeof s) && s.ver == SET_VER && s.np == NP;
+    for (k = 18u; !loaded && k <= 19u; k++) {
+        uint32_t old_np = k == 18u ? 48u : 51u, added = (NP - old_np) * 2u, j;
+        if (!settings_load(&s, sizeof s - added) && s.ver == k && s.np == old_np) {
+            uint8_t *bytes = (uint8_t *)&s;
+            /* Insert new parameters before the old pattern and per-instrument settings. */
+            for (j = sizeof s; j > 4u + NP * 2u; j--) bytes[j - 1u] = bytes[j - 1u - added];
+            for (j = old_np; j < NP; j++) s.p[j] = (int16_t)PINFO[j][2];
+            loaded = 1;
+            dirty = 1;
+            t_change = fm1_ms;
+        }
+    }
     memset(&set, 0, sizeof set);
     for (k = 0; k < NP; k++)
         set.p[k] = loaded && s.p[k] >= PINFO[k][0] && s.p[k] <= PINFO[k][1] ? s.p[k] : PINFO[k][2];
@@ -964,7 +1077,8 @@ static void app_init(void)
             set.p[P_TONE + k] = set.play[PV(P_SOUND)][k];
     set.variant[sound_family((uint32_t)PV(P_SOUND))] = (uint8_t)(PV(P_SOUND) - INST_FIRST[sound_family((uint32_t)PV(P_SOUND))]);
     set.p[P_STEP] = 0;
-    f_perf = 0;                                /* a held effect is never restored */
+    f_perf = 0;                                /* activation is never restored */
+    glide_prev_note = 255u;
     apply();
     for (k = 0; k < 27u; k++)
         held_note[k] = 255;
@@ -1061,14 +1175,31 @@ static void hold_switch(void)                   /* HOLD on: what the keys (and M
 static void buttons(void)
 {
     uint32_t rel, b = fm1_input_edges(&rel);    /* pressed / released since the last call */
-    static uint32_t t_rec, rec_long, t_fx, fx_long, t_edit, edit_long, t_env, env_long, lfo_chord;
+    static uint32_t t_rec, rec_long, t_fx, fx_long, t_edit, edit_long, t_env, env_long;
     const char *was = pend_what;
     pend_what = 0;
 #if BOARD_SMK37
     smk_buttons(b);
-#endif
     if (b & (1u << BTN_OCT_DOWN)) octave(-1);
     if (b & (1u << BTN_OCT_UP)) octave(1);
+#else
+    {
+        static uint32_t oct_pending, oct_chord;
+        uint32_t both = (1u << BTN_OCT_DOWN) | (1u << BTN_OCT_UP);
+        oct_pending |= b & both;
+        if ((fm1_in.buttons & both) == both && !oct_chord) {
+            oct_chord = 1;
+            oct_pending = 0;
+            go_group(G_SCALE);
+        }
+        if (!oct_chord) {
+            if (rel & oct_pending & (1u << BTN_OCT_DOWN)) octave(-1);
+            if (rel & oct_pending & (1u << BTN_OCT_UP)) octave(1);
+        }
+        oct_pending &= ~rel;
+        if (!(fm1_in.buttons & both)) oct_chord = 0;
+    }
+#endif
     {                                           /* OCT- and OCT+ held 5 s: the USB rescue (the update mode the SMK-37's
                                                  * other firmwares open the same way), as if it had failed to start */
         static uint32_t t_both;
@@ -1089,21 +1220,6 @@ static void buttons(void)
         else go_group(G_PLAY);
     }
     if (b & (1u << BTN_EDIT)) { t_edit = fm1_ms; edit_long = 0; }
-    {
-        uint32_t chord = (1u << BTN_LFO) | (1u << BTN_EDIT), effect;
-        if ((fm1_in.buttons & chord) == chord && !lfo_chord) {
-            lfo_chord = 1;
-            edit_long = 1;
-            go_group(G_PERF);
-        }
-        effect = (fm1_in.buttons & (1u << BTN_LFO)) && !lfo_chord ? (uint32_t)PV(P_PERF) + 1u : 0u;
-        if (effect != f_perf) {
-            f_perf = effect;
-            say(effect ? N_PERF[effect - 1u] : "EFFECT OFF");
-            redraw |= 2u;
-        }
-        if (!(fm1_in.buttons & chord)) lfo_chord = 0;   /* consume both releases, in either order */
-    }
     /* FX: a tap changes page; held 0.6 s toggles bypass. */
     if (b & (1u << BTN_FX)) { t_fx = fm1_ms; fx_long = 0; }
     if (fm1_in.buttons & (1u << BTN_FX) && !fx_long && fm1_ms - t_fx > 600u) {
@@ -1128,7 +1244,6 @@ static void buttons(void)
         changed(99);
         redraw |= 8u;
     }
-    if (rel & (1u << BTN_EDIT) && !edit_long) go_group(G_EDIT);
     if (b & (1u << BTN_GLO)) go_group(G_SETUP);
     if (b & (1u << BTN_SEQ)) go_group(G_SEQ);
     if (b & (1u << BTN_ARP)) {                  /* to the ARP page; there, ARP on / off */
@@ -1259,6 +1374,14 @@ static void knobs(void)
             }
             continue;
         }
+        if (d && c->name && c->pid == P_PERFON) {
+            if (set_param(P_PERFON, PV(P_PERFON) + d)) {
+                touched = k;
+                redraw |= 0xBu;
+                say(f_perf ? N_PERF[f_perf - 1u] : "EFFECT OFF");
+            }
+            continue;
+        }
         if (d && c->name && c->pid != P_STEP) UNDO_NOTE(c->pid, PV(c->pid));
         if (d && c->name && set_param(c->pid, PV(c->pid) + d * PINFO[c->pid][3])) {
             if (c->pid == P_STEP) { seq_cur = (uint32_t)PV(P_STEP); chord_open = 0; touched = k; redraw |= 10u; continue; }
@@ -1354,9 +1477,9 @@ static void app_loop(void)
     fm1_led_key(BTN_ARP, arp_on);
     fm1_led_key(BTN_ENV, hold);
     fm1_led_key(BTN_HOME, PG_GROUP[page] == G_PLAY);       /* the section you are in */
-    fm1_led_key(BTN_LFO, f_perf || (page == PG_PERF && ((fm1_ms >> 8) & 1u)));
+    fm1_led_key(BTN_LFO, 0);
     fm1_led_key(BTN_FX, PG_GROUP[page] == G_FX ? (fm1_ms >> 8) & 1u : !by_fx);           /* blinking: its section */
-    fm1_led_key(BTN_EDIT, PG_GROUP[page] == G_EDIT);
+    fm1_led_key(BTN_EDIT, 0);
     fm1_led_key(BTN_GLO, PG_GROUP[page] == G_SETUP);
     fm1_led_key(BTN_SEQ, PG_GROUP[page] == G_SEQ);
     fm1_led_key(BTN_SAVE, dirty);
@@ -1400,7 +1523,7 @@ smk_drawn:
 #endif
     redraw = 0;
 
-    if (((dirty && fm1_ms - t_change > 2000u) || save_req) && quiet()) {
+    if (((dirty && page != PG_SCALE && fm1_ms - t_change > 2000u) || save_req) && quiet()) {
         play_keep();
         settings_save(&set, sizeof set);        /* only when silent: an erase stalls the sound */
         if (save_req) say("SAVED");

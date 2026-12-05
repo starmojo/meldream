@@ -15,18 +15,19 @@ This is a development version. A successful emulator test does not certify a har
 - **SELECT**: tempo, 40-240 BPM, on any page.
 - **HOME** on PLAY: cycle through all eight instruments.
 - **SEL / LAYER**: add a second instrument, with MIX, OCTAVE and DETUNE controls.
-- **FX**: cycle through TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH),
-  EQ (SPEAKER), VIBRATO, ECHO, REVERB and PERFORM. On PERFORM, KNOB 1 chooses
-  REVERSE, TREMOLO, STUTTER, GLITCH or GLIDE; KNOB 3 (ENABLE) switches it on/off.
+- **EDIT**: cycle TAPE (WOW, FLUTTER, DRIVE, HISS), WEAR (AGE, DROPOUT, DRIFT, CRUSH)
+  and EQ (SPEAKER). Hold EDIT on EQ for 0.6 seconds for FLAT; repeat within five seconds to restore.
+- **FX**: cycle VIBRATO, ECHO, REVERB, REVERSE, TREMOLO, STUTTER, GLITCH and GLIDE.
+  Each of the last five effects has its own page, with KNOB 1 (ENABLE) to switch it on/off.
+  Enabling another of these five replaces the active one; the three pedals remain independent.
   Reverse plays each note's complete stored sample backward, including both layers.
   Stutter and glitch use a shared capture of up to 186 ms.
   KNOB 2 sets GLIDE time, 0-2000 ms (default 0, no glide). GLIDE keeps chords polyphonic
   and slides each new note from the preceding played note; its time is saved.
   See [performance effects](specs/effects.md) for timing and capture limits.
 - Hold **FX** for 0.6 seconds to bypass VIBRATO, ECHO and REVERB with trails;
-  TAPE, WEAR, EQ and PERFORM remain independent.
-- **LFO**: currently unassigned. **EDIT**: on EQ, hold for 0.6 seconds to switch
-  to FLAT; hold again within five seconds to restore it. A short EDIT press does nothing.
+  TAPE, WEAR, EQ and the five performance effects remain independent.
+- **LFO**: currently unassigned.
 - **ENV / HOLD**: latch notes; hold for 0.6 seconds to toggle half speed.
 - **ARP**: arpeggiator; **SEQ**: 16 steps with up to four notes per step. PLAY starts or stops; REC records.
   Hold REC for one second to clear the pattern. SEL inserts a rest during stopped step recording.
@@ -101,9 +102,9 @@ Open http://localhost:8790/ and press **Switch on** to enable sound.
 The SMK-37 emulator is at http://localhost:8790/smk37.html.
 Play with the mouse or computer keyboard. Turn knobs by dragging or scrolling:
 PRESETS chooses the instrument, ALGORITHM its variant and SELECT the tempo.
-On both emulators, **8** cycles FX pages. On PERFORM, KNOB 1 selects an effect,
-KNOB 2 sets GLIDE time and KNOB 3 enables it. **7** (LFO) is unassigned;
-hold **5** (EDIT) on EQ to switch to FLAT or restore it.
+On both emulators, **8** cycles FX pages. REVERSE, TREMOLO, STUTTER, GLITCH and GLIDE
+each use KNOB 1 to enable that effect; GLIDE uses KNOB 2 for time.
+**7** (LFO) is unassigned; **5** cycles EDIT pages and, held on EQ, switches to FLAT or restores it.
 Serve the files over HTTP; do not open the HTML directly. This server is only reachable on your computer.
 
 PLAY and LAYER share the animated tunnels and dark theme on the device and in the emulator.
@@ -148,7 +149,7 @@ BOARD=smk37 MODEL=mke sh build.sh
 
 Add `--release X.Y` for a release package. Every board keeps its fixed Meldream identity; version text is separate.
 Run `sh tests/run_host.sh` with a host C compiler for simulated audio and screens.
-Use `sh tests/run_host.sh tests/scripts/performance.txt` for FX pages and all five PERFORM effects (FM-1).
+Use `sh tests/run_host.sh tests/scripts/performance.txt` for EDIT/FX pages and all five performance effects (FM-1).
 After building all packages (FM-1 last), run `sh tests/run_tests.sh`.
 Protocol-only tests: `python tests/install_test.py`. Publication regression checks:
 `python tests/publish_web_test.py`. Build identity checks: `python tests/build_identity_test.py`.

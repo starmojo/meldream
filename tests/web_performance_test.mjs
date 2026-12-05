@@ -19,7 +19,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   initial.web_boot(); initial.web_enc(board ? 1 : 0, 1); advance(initial, 3000);
   const seed = new Uint8Array(initial.memory.buffer, initial.web_settings(), initial.web_settings_len()).slice();
   const lfo = board ? 7 : 5, fx = board ? 14 : 2, knob = board ? 4 : 2;
-  const enable = (ex, on) => ex.web_enc(knob + 2, on ? 1 : -1);
+  const enable = (ex, on) => ex.web_enc(knob, on ? 1 : -1);
   const load = async (effect, glide = 0) => {
     const ex = await instantiate(), settings = seed.slice(), values = new DataView(settings.buffer);
     // Isolate performance processing from tape modulation and downstream pedal trails.
@@ -28,17 +28,17 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     values.setInt16(4 + 51 * 2, glide, true);
     new Uint8Array(ex.memory.buffer, ex.web_settings(), settings.length).set(settings);
     ex.web_settings_set_len(settings.length); ex.web_boot();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 4 + effect; i++) {
       ex.web_button(fx, 1); advance(ex, 30);
       ex.web_button(fx, 0); advance(ex, 30);
     }
     return ex;
   };
   for (const active of [false, true]) {
-    const ex = await load(0);
+    const ex = await load(3);
+    ex.web_enc(board ? 1 : 0, 1); advance(ex, 30);
     enable(ex, active); advance(ex, 30);
     ex.web_button(lfo, 1); advance(ex, 650);
-    ex.web_enc(knob, 3); advance(ex, 30);
     ex.web_button(lfo, 0); advance(ex, 30);
     advance(ex, 3000);
     assert.equal(ex.web_leds(0) & (1 << lfo), 0, "LFO must remain unassigned with no active indicator");
@@ -46,7 +46,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     else assert.ok(ex.web_settings_writes() > 0, "LFO hold must not activate an effect");
     enable(ex, false); advance(ex, 3000);
     const saved = new DataView(ex.memory.buffer, ex.web_settings(), ex.web_settings_len());
-    assert.equal(saved.getInt16(4 + 35 * 2, true), 3, "FX PERFORM must expose the effect selector");
+    assert.equal(saved.getInt16(4 + 35 * 2, true), 3, "dedicated FX page must retain its selected effect");
   }
   for (let effect = 0; effect < 4; effect++) {
     const ex = await load(effect), baseline = await load(effect);
@@ -103,7 +103,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     if (ms) assert.ok(different > 1000, "GLIDE time must change the transition to the second note");
     assert.equal(ex.web_leds(0) & (1 << lfo), 0);
   }
-  console.log(`${path}: FX PERFORM controls, idle LFO, complete reverse, GLIDE zero/audio and deferred saves: OK`);
+  console.log(`${path}: dedicated FX pages, idle LFO, complete reverse, GLIDE zero/audio and deferred saves: OK`);
 }
 
 for (const path of ["web/emu/index.html", "web/emu/smk37.html"]) {

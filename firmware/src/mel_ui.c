@@ -229,9 +229,10 @@ static void stage_tape(void)                    /* reference and processed model
 
 static void stage_perf(void)
 {
-    uint32_t effect = (uint32_t)PV(P_PERF), x, cursor = fxv_perf * 220u >> 16;
+    uint32_t effect = page - PG_REVERSE, x, cursor = fxv_perf * 220u >> 16;
     int32_t py = 56;
-    uint16_t color = f_perf ? C_OXIDE2 : C_INK2;
+    int active = perf_enabled();
+    uint16_t color = active ? C_OXIDE2 : C_INK2;
     tx_c(120, 0, &F20, N_PERF[effect], C_INK);
     if (effect == 4u) {
         char s[16];
@@ -240,7 +241,7 @@ static void stage_perf(void)
         tx_c(120, 26, &F16, s, C_INK);
         thick(12, 72, end, 50, 2, color);
         thick(end, 50, 228, 50, 2, color);
-        tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "KNOB 3: ENABLE", color);
+        tx_c(120, 88, &F16, active ? "ACTIVE" : "KNOB 1: ENABLE", color);
         return;
     }
     for (x = 0; x < 224u; x++) {
@@ -256,11 +257,11 @@ static void stage_perf(void)
         if (x) thick(7 + (int32_t)x, py, 8 + (int32_t)x, y, 2, color);
         py = y;
     }
-    if (f_perf) {
+    if (active) {
         int32_t cx = 10 + (int32_t)(effect == 0u ? 220u - cursor : cursor);
         thick(cx, 30, cx, 81, 1, C_LAMP);
     }
-    tx_c(120, 88, &F16, f_perf ? "ACTIVE" : "KNOB 3: ENABLE", color);
+    tx_c(120, 88, &F16, active ? "ACTIVE" : "KNOB 1: ENABLE", color);
 }
 
 static void stage_wear(void)                    /* WEAR: a phrase of wave, the master and the worn copy */
@@ -552,7 +553,7 @@ static int stage_moves(void)                    /* does the stage need drawing a
     if (spr_lv() || lv_drawn) return 1;
     switch (page) {
     case PG_VIB: return 1;
-    case PG_PERF: return f_perf != 0u;
+    case PG_REVERSE: case PG_TREMOLO: case PG_STUTTER: case PG_GLITCH: case PG_GLIDE: return perf_enabled();
     case PG_ECHO: return PV(P_EMIX) && fm1_ms - t_hit < (uint32_t)echo_ms(PV(P_ETIME)) * 40u + 200u;   /* (its repeats */
     case PG_VERB: return PV(P_RMIX) && fm1_ms - t_hit < (uint32_t)verb_ms() + 200u;   /* coming, its tail filling) */
     default: return 0;
@@ -561,7 +562,8 @@ static int stage_moves(void)                    /* does the stage need drawing a
 static void draw_stage(void)
 {
     static void (*const STAGE[NPG])(void) = {stage_tunnel, stage_tunnel, stage_tape, stage_wear, stage_eq, stage_vib, stage_echo,
-                                             stage_verb, stage_perf, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq,
+                                             stage_verb, stage_perf, stage_perf, stage_perf, stage_perf, stage_perf,
+                                             stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq,
                                              stage_scale};
     cv_begin(240, STAGE_H, C_BODY);
     if (page == PG_PLAY || page == PG_LAYER) {

@@ -11,9 +11,10 @@
  *   SEL    LAYER   a second sound on the same tape's other track: SOUND (OFF or any bank), MIX (between the two), OCTAVE,
  *                  DETUNE; on its page SEL again turns the SOUND (lit: a layer sounds)
  *   LFO    unassigned
- *   FX     FX      TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB, PERFORM (effect, GLIDE time, ENABLE)
+ *   FX     FX      VIBRATO, ECHO, REVERB, REVERSE, TREMOLO, STUTTER, GLITCH, GLIDE (ENABLE; GLIDE time)
  *          held    FX held 0.6 s: FX out / in (the EQ stays; lit: in, dark: out)
- *   EDIT   held on EQ only, 0.6 s: FLAT (again, soon: as it was); a tap is unassigned
+ *   EDIT   TAPE    WOW, FLUTTER, DRIVE, HISS; again WEAR: AGE, DROPOUT, DRIFT, CRUSH; again EQ: SPEAKER
+ *          held    on EQ only, 0.6 s: FLAT (again, soon: as it was)
  *   GLO    SETUP   LENGTH (a note: as long as held / 8 s,
  *                  as on the M400), SCREEN (the old-tape look / clean), COLOUR; the SMK-37: VELOCITY (how much
  *                  how hard you play changes the level; 0: none)
@@ -687,7 +688,7 @@ enum {
     P_PMODE,                                    /* SETUP: SOUNDS (PLAY: each sound its own, or one for all) */
     P_COLOR,                                    /* SETUP: the screen's colour, the FM-1's buttons' */
     P_SCALE, P_ROOT, P_MODE,                    /* FM-1: scale lighting */
-    P_GLIDE,                                   /* PERFORM: portamento time, ms */
+    P_GLIDE,                                   /* FX: portamento time, ms */
     NP,
     P_PERFON = NP                              /* runtime control: never part of stored parameters */
 };
@@ -722,7 +723,8 @@ typedef struct {
 } mel_set_t;
 
 static mel_set_t set;
-#define PV(i) ((i) == P_PERFON ? (int32_t)(f_perf != 0u) : (int32_t)set.p[i])
+static int32_t perf_enabled(void);
+#define PV(i) ((i) == P_PERFON ? perf_enabled() : (int32_t)set.p[i])
 static const char *const N_ROOT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_MODE[11] = {"MAJOR", "NAT MINOR", "HARM MINOR", "MELO MINOR", "MAJ PENT", "MIN PENT",
                                      "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYDIAN", "LOCRIAN"};
@@ -852,16 +854,16 @@ static char *put_int(char *p, int32_t v, int sign)
 }
 
 /* ---- the pages: a button is a section (a group of pages); its knobs, what they show */
-enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_EQ, PG_VIB, PG_ECHO, PG_VERB, PG_PERF, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP,
-       PG_SEQ, PG_SCALE, NPG };
-enum { G_PLAY, G_LAYER, G_FX, G_SETUP, G_ARP, G_SEQ, G_SCALE, NG };
-static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX, G_SETUP, G_SETUP, G_SETUP,
-                                      G_ARP, G_SEQ, G_SCALE};
-static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_SETUP, PG_ARP, PG_SEQ, PG_SCALE};
-static const uint8_t G_COUNT[NG] = {1, 1, 7, 3, 1, 1, 1};
-static const char *const G_NAME[NG] = {"PLAY", "LAYER", "FX", "SETUP", "ARP", "SEQ", "SCALE"};
-static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "EQ", "VIBRATO", "ECHO", "REVERB", "PERFORM",
-                                         "SETUP", "SOUNDS", "LIGHTS", "ARP", "SEQ", "SCALE"};
+enum { PG_PLAY, PG_LAYER, PG_TAPE, PG_WEAR, PG_EQ, PG_VIB, PG_ECHO, PG_VERB, PG_REVERSE, PG_TREMOLO, PG_STUTTER, PG_GLITCH,
+       PG_GLIDE, PG_SETUP, PG_SOUNDS, PG_LIGHTS, PG_ARP, PG_SEQ, PG_SCALE, NPG };
+enum { G_PLAY, G_LAYER, G_EDIT, G_FX, G_SETUP, G_ARP, G_SEQ, G_SCALE, NG };
+static const uint8_t PG_GROUP[NPG] = {G_PLAY, G_LAYER, G_EDIT, G_EDIT, G_EDIT, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX, G_FX,
+                                      G_FX, G_SETUP, G_SETUP, G_SETUP, G_ARP, G_SEQ, G_SCALE};
+static const uint8_t G_FIRST[NG] = {PG_PLAY, PG_LAYER, PG_TAPE, PG_VIB, PG_SETUP, PG_ARP, PG_SEQ, PG_SCALE};
+static const uint8_t G_COUNT[NG] = {1, 1, 3, 8, 3, 1, 1, 1};
+static const char *const G_NAME[NG] = {"PLAY", "LAYER", "EDIT", "FX", "SETUP", "ARP", "SEQ", "SCALE"};
+static const char *const PG_NAME[NPG] = {"PLAY", "LAYER", "TAPE", "WEAR", "EQ", "VIBRATO", "ECHO", "REVERB", "REVERSE",
+                                         "TREMOLO", "STUTTER", "GLITCH", "GLIDE", "SETUP", "SOUNDS", "LIGHTS", "ARP", "SEQ", "SCALE"};
 enum { F_NUM, F_ST, F_DB, F_CT, F_PCT, F_EMS, F_VHZ, F_X, F_STEP, F_BPM, F_SND, F_OCT, F_ENUM, F_MS };
 typedef struct {
     uint8_t pid, fmt;
@@ -887,7 +889,11 @@ static const ctl_t CTL[NPG][4] = {
     {{P_VRATE, F_VHZ, "RATE", 0}, {P_VDEPTH, F_NUM, "DEPTH", 0}, {P_VTONE, F_NUM, "TONE", 0}, {P_VMIX, F_PCT, "MIX", 0}},
     {{P_ETIME, F_EMS, "TIME", 0}, {P_EFB, F_NUM, "REPEATS", 0}, {P_ETONE, F_NUM, "TONE", 0}, {P_EMIX, F_PCT, "MIX", 0}},
     {{P_RSIZE, F_NUM, "SIZE", 0}, {P_RTONE, F_NUM, "TONE", 0}, {P_RTYPE, F_ENUM, "TYPE", N_RTYPE}, {P_RMIX, F_PCT, "MIX", 0}},
-    {{P_PERF, F_ENUM, "EFFECT", N_PERF}, {P_GLIDE, F_MS, "GLIDE", 0}, {P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}},
+    {{P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_PERFON, F_ENUM, "ENABLE", N_ON}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{P_PERFON, F_ENUM, "ENABLE", N_ON}, {P_GLIDE, F_MS, "TIME", 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
     {{P_LEN, F_ENUM, "LENGTH", N_LEN}, {P_LOOK, F_ENUM, "SCREEN", N_LOOK}, {P_COLOR, F_ENUM, "COLOUR", N_COLOR},
 #if BOARD_SMK37
      {P_VEL, F_PCT, "VELOCITY", 0}},
@@ -928,6 +934,10 @@ static void fmt_val(const ctl_t *c, int32_t v, char *s)   /* a parameter as the 
 
 /* ---- what the screen and the clock share */
 static uint32_t page, redraw = 0xFFu;           /* redraw bits: 1 header, 2 stage, 4 tapes, 8 plate */
+static int32_t perf_enabled(void)
+{
+    return page >= PG_REVERSE && page <= PG_GLIDE && f_perf == page - PG_REVERSE + 1u;
+}
 static uint32_t touched = 99;                   /* the knob turned last (0..3), lit a moment */
 static uint32_t t_change, dirty, save_req;
 static uint8_t hold, pedal, g_last[NG];
@@ -1010,7 +1020,9 @@ static int set_param(uint32_t pid, int32_t v)   /* clamped to its range: 1 if it
     v = v < lo ? lo : v > hi ? hi : v;
     if (v == PV(pid)) return 0;
     if (pid == P_PERFON) {
-        f_perf = v ? (uint32_t)PV(P_PERF) + 1u : 0u;
+        if (page < PG_REVERSE || page > PG_GLIDE) return 0;
+        f_perf = v ? page - PG_REVERSE + 1u : 0u;
+        if (v) set.p[P_PERF] = (int16_t)(f_perf - 1u);
         return 1;
     }
     set.p[pid] = (int16_t)v;
@@ -1244,6 +1256,7 @@ static void buttons(void)
         changed(99);
         redraw |= 8u;
     }
+    if (rel & (1u << BTN_EDIT) && !edit_long) go_group(G_EDIT);
     if (b & (1u << BTN_GLO)) go_group(G_SETUP);
     if (b & (1u << BTN_SEQ)) go_group(G_SEQ);
     if (b & (1u << BTN_ARP)) {                  /* to the ARP page; there, ARP on / off */
@@ -1375,7 +1388,9 @@ static void knobs(void)
             continue;
         }
         if (d && c->name && c->pid == P_PERFON) {
+            int32_t previous = PV(P_PERF);
             if (set_param(P_PERFON, PV(P_PERFON) + d)) {
+                if (previous != PV(P_PERF)) changed(k);
                 touched = k;
                 redraw |= 0xBu;
                 say(f_perf ? N_PERF[f_perf - 1u] : "EFFECT OFF");
@@ -1479,7 +1494,7 @@ static void app_loop(void)
     fm1_led_key(BTN_HOME, PG_GROUP[page] == G_PLAY);       /* the section you are in */
     fm1_led_key(BTN_LFO, 0);
     fm1_led_key(BTN_FX, PG_GROUP[page] == G_FX ? (fm1_ms >> 8) & 1u : !by_fx);           /* blinking: its section */
-    fm1_led_key(BTN_EDIT, 0);
+    fm1_led_key(BTN_EDIT, PG_GROUP[page] == G_EDIT);
     fm1_led_key(BTN_GLO, PG_GROUP[page] == G_SETUP);
     fm1_led_key(BTN_SEQ, PG_GROUP[page] == G_SEQ);
     fm1_led_key(BTN_SAVE, dirty);

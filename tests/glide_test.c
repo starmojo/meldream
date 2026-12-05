@@ -62,7 +62,7 @@ int main(void)
     set.p[P_GLIDE] = 0; apply(); block(); assert(!voice[1].glide16);
     prepare(1000);
     f_perf = 2; note_on(60); block(); note_on(72); block(); assert(!voice[1].glide16);
-    page = PG_PERF; f_perf = 0; set.p[P_PERF] = 4; set.p[P_GLIDE] = 0;
+    page = PG_GLIDE; f_perf = 0; set.p[P_PERF] = 4; set.p[P_GLIDE] = 0;
     host_enc[ENC_KNOB2] = 1; knobs(); assert(PV(P_GLIDE) == 10);
     set.p[P_GLIDE] = 750; f_perf = 5;
     settings_save(&set, sizeof set); app_init();

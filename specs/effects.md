@@ -16,22 +16,26 @@ Icons must not cover the instrument index, name, tape indicator or variant subti
 
 ## FX controls
 
-- **FX** cycles TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB and PERFORM, in that order.
+- **EDIT** cycles TAPE, WEAR and EQ, preserving their controls and EQ reset gesture.
+- **FX** cycles VIBRATO, ECHO, REVERB, REVERSE, TREMOLO, STUTTER, GLITCH and GLIDE, in that order.
   Returning from another section restores the last FX page. Existing page parameters remain unchanged.
-- On PERFORM, KNOB 1 selects REVERSE, TREMOLO, STUTTER, GLITCH or GLIDE,
-  immediately updating an active effect. KNOB 3 (ENABLE) switches it on/off.
-  The choice is saved; ENABLE is a runtime control and is never saved or added to
-  the persistent parameter count. Toggling ENABLE does not request a flash save.
-  On SMK-37, K5 selects the effect and K7 controls ENABLE.
+- REVERSE, TREMOLO, STUTTER, GLITCH and GLIDE each have a separate page.
+  KNOB 1 (SMK-37 K5), ENABLE, switches that page's effect on/off. Only one of these
+  five effects runs at once: enabling another replaces it. Browsing pages does not
+  change activation; each page shows ON only for its own effect. OFF on an inactive
+  page leaves another page's active effect running. The three pedals stay independent.
+  The last enabled effect choice is saved in slot 35. ENABLE is a runtime control,
+  never saved or added to the persistent parameter count. Changing activation alone
+  does not request a flash save; choosing a different effect saves the choice.
 - KNOB 2 (SMK-37 K6) sets GLIDE time, 0-2000 ms in 10 ms steps, default 0.
-  This control is visible on PERFORM and applies only when GLIDE is selected and enabled.
-- **LFO** has no action on tap or hold and no active LED. Short **EDIT** also has no action.
+  This control is visible only on GLIDE and applies when that effect is enabled.
+- **LFO** has no action on tap or hold and no active LED.
   EDIT held for 0.6 seconds on EQ switches to FLAT; repeat within five seconds to
   restore the previous curve. Holding EDIT on other pages does not reset EQ.
 - Holding FX for 0.6 seconds retains bypass of VIBRATO, ECHO and REVERB with trails.
-  It does not bypass TAPE, WEAR, EQ or PERFORM. The FX OUT screen overlay applies
+  It does not bypass TAPE, WEAR, EQ or the five performance effects. The FX OUT screen overlay applies
   only to those three pedal pages. FX blinks while its section is open; the header
-  PERF indicator and the PERFORM page show activation of the selected effect.
+  PERF indicator and the individual effect pages show activation. EDIT lights on its three pages.
 
 Section graphics should show parameter changes: TAPE shows slow pitch variation,
 flutter, saturation and noise; WEAR shows smoothing, dropouts, drift and quantization;
@@ -84,7 +88,7 @@ Recording resumes when disabled, so rapid retriggers may reuse earlier history.
 
 Enabling, disabling, mode changes and slice boundaries use a 64-sample dezipper (about
 1.5 ms) to limit clicks. Tempo and selection come from the main loop; processing and
-playback position belong to the audio interrupt. Saves are deferred while PERFORM is
+playback position belong to the audio interrupt. Saves are deferred while a performance effect is
 active, including after all keys have released. Hardware release still requires the
 image, RAM, pool and audio interrupt timing checks in [device constraints](../docs/RULES.md).
 

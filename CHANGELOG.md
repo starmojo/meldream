@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Consolidated TAPE, WEAR, EQ, VIBRATO, ECHO, REVERB and PERFORM under FX.
-  PERFORM uses KNOB 1 for effect selection, KNOB 2 for GLIDE time and KNOB 3 for
-  runtime ENABLE. LFO is unassigned; EDIT retains the hold-to-FLAT shortcut on EQ.
-- Added polyphonic GLIDE to PERFORM. KNOB 2 adjusts transition time,
+- Added separate FX pages for REVERSE, TREMOLO, STUTTER, GLITCH and GLIDE after
+  VIBRATO, ECHO and REVERB. Each uses KNOB 1 for runtime ENABLE; enabling another
+  effect replaces the active one. LFO is unassigned; TAPE, WEAR and EQ remain in EDIT.
+- Added polyphonic GLIDE. KNOB 2 adjusts transition time,
   0-2000 ms, default 0. Both layers glide; other notes in a chord remain independent.
 - Made FM-1 scale lighting follow LIGHTS > BRIGHT, including off at zero,
   while sounding-note indicators retain their normal brightness.

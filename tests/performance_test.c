@@ -20,8 +20,8 @@ static void button(uint32_t id, int down)
 static void tap(uint32_t id) { button(id, 1); button(id, 0); }
 static void enable(int on)
 {
-    page = PG_PERF;
-    host_enc[ENC_KNOB3] = on ? 1 : -1;
+    page = PG_REVERSE + (uint32_t)PV(P_PERF);
+    host_enc[ENC_KNOB1] = on ? 1 : -1;
     knobs();
 }
 
@@ -48,12 +48,13 @@ int main(void)
 {
     uint32_t i, effect;
     app_init();
-    for (i = PG_TAPE; i <= PG_PERF; i++) { tap(BTN_FX); assert(page == i && PG_GROUP[page] == G_FX); }
-    tap(BTN_FX); assert(page == PG_TAPE);
+    for (i = PG_VIB; i <= PG_GLIDE; i++) { tap(BTN_FX); assert(page == i && PG_GROUP[page] == G_FX); }
+    tap(BTN_FX); assert(page == PG_VIB);
+    tap(BTN_EDIT); assert(page == PG_TAPE);
     set.p[P_SPK] = 2;
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
-    assert(page == PG_TAPE && PV(P_SPK) == 2);   /* holding EDIT on TAPE cannot reset EQ */
-    tap(BTN_FX); tap(BTN_FX); assert(page == PG_EQ);
+    assert(page == PG_WEAR && PV(P_SPK) == 2);   /* holding EDIT on TAPE cannot reset EQ */
+    tap(BTN_EDIT); assert(page == PG_EQ);
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
     assert(page == PG_EQ && PV(P_SPK) == 0);
     button(BTN_EDIT, 1); fm1_ms += 700u; buttons(); button(BTN_EDIT, 0);
@@ -63,6 +64,7 @@ int main(void)
             set.p[P_PERF] = (int16_t)effect;
             dirty = 0; enable(1); assert(!dirty && f_perf == effect + 1u);
             page = i;
+            assert(PV(P_PERFON) == (int32_t)(page == PG_REVERSE + effect));
             assert(!quiet());                  /* active effects defer flash saves */
             tap(BTN_LFO); assert(page == i && f_perf == effect + 1u);
             button(BTN_LFO, 1); fm1_ms += 600u; buttons();
@@ -74,18 +76,14 @@ int main(void)
             assert(page == i && !f_perf);
         }
     }
-    page = PG_PERF;
-    set.p[P_PERF] = 0;
-    host_enc[ENC_KNOB1] = 2; knobs();
-    assert(PV(P_PERF) == 2);
+    set.p[P_PERF] = 2;
     enable(1); assert(f_perf == 3u);
-    host_enc[ENC_KNOB1] = 1; knobs(); assert(f_perf == 4u);
-    host_enc[ENC_KNOB1] = -1; knobs(); assert(f_perf == 3u);
+    page = PG_GLITCH;
+    assert(!PV(P_PERFON));
+    assert(!set_param(P_PERFON, 0) && f_perf == 3u);
+    host_enc[ENC_KNOB1] = 1; knobs(); assert(f_perf == 4u && PV(P_PERF) == 3);
+    page = PG_STUTTER; host_enc[ENC_KNOB1] = 1; knobs(); assert(f_perf == 3u && PV(P_PERF) == 2);
     enable(0); assert(!f_perf);
-#if BOARD_SMK37
-    smk_undo(); assert(PV(P_PERF) == 0);
-    smk_undo(); assert(PV(P_PERF) == 2);
-#endif
     set.steps[0][0] = 60; set.half = 1;
     settings_save(&set, sizeof set); app_init();
     assert(sizeof set == 244 && PV(P_PERF) == 2 && set.steps[0][0] == 60 && set.half == 1 && !f_perf);
@@ -202,9 +200,9 @@ int main(void)
         uint32_t flat = stage_hash();
         for (i = 1; i < 4u; i++) { set.p[P_SPK] = (int16_t)i; assert(stage_hash() != flat); }
     }
-    page = PG_PERF;
     for (i = 0; i < 5u; i++) {
         uint32_t ready;
+        page = PG_REVERSE + i;
         set.p[P_PERF] = (int16_t)i;
         f_perf = 0; ready = stage_hash();
         f_perf = i + 1u; assert(stage_hash() != ready);

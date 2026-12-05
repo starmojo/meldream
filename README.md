@@ -4,6 +4,7 @@ Meldream is a tape keyboard firmware for the M-VAVE FM-1 and SMK-37 (Pro, Elite 
 It combines sampled instruments, two sound layers, tape wear, effects, an arpeggiator and a step sequencer.
 Source: [starmojo/meldream](https://github.com/starmojo/meldream).
 Project specifications and planned work: [SPEC.md](SPEC.md).
+Current release: **1.0.1**. See the [changelog](CHANGELOG.md).
 
 This is a development version. A successful emulator test does not certify a hardware release.
 
@@ -52,6 +53,19 @@ Build packages locally or use this repository's release packages when available:
 `meldream.fwsc`, `meldream-smk37.fwsc`, `meldream-smk37-elite.fwsc`, `meldream-smk37-mke.fwsc`.
 Release files include the version in their names. Select the package for your keyboard model.
 The browser installer is in `web/install/` and needs the package manifest produced by `tools/publish_web.py`.
+After building the FM-1 package and both browser emulators, bundle and serve it locally:
+
+```sh
+python tools/publish_web.py build/site --fwsc build/meldream.fwsc
+python -m http.server 8791 --bind 127.0.0.1 --directory build/site
+```
+
+Open http://localhost:8791/install/ in desktop Chrome or Edge. Connect the FM-1 over USB,
+click **Find keyboard**, allow MIDI access, then click **Install** and confirm.
+Keep USB and power connected until **Done**. The page checks the bundled package's
+SHA-256, CRCs and model identity before enabling installation. Web MIDI needs HTTPS or localhost;
+opening the HTML as a file does not work.
+
 For the command-line installer, install `mido` and `python-rtmidi`, then run:
 
 ```sh
@@ -80,7 +94,10 @@ PRESETS chooses the instrument, ALGORITHM its variant and SELECT the tempo.
 On both emulators, hold **7** for LFO, press **5** for EDIT, or hold **7 + 5** for the effect selector.
 Serve the files over HTTP; do not open the HTML directly. This server is only reachable on your computer.
 
-PLAY and LAYER show the emulator-only Tunnels preview; device graphics retain the instrument artwork.
+PLAY and LAYER share the animated tunnels and dark theme on the device and in the emulator.
+The renderer lives in `firmware/src/mel_tunnel.h`, runs only in the main loop, and uses
+fixed-point geometry with parallel glow strokes to bound drawing work. COLOUR still changes
+the screen's accent colours. Physical-device frame timing remains to be measured.
 Each instrument has its own portal shape: FLUTE round arches, CHOIR pointed vaults, CELLO ovals,
 ORCHESTRA twisted rounded squares, ORGAN diamonds, PIPE ORGAN rings, STRINGS hexagons and VIBES open rings.
 Shape and muted colors transition between instruments; MIX blends both layers' geometry and palette.
@@ -106,6 +123,7 @@ node --test tests/web_settings_test.mjs tests/web_fx_icons_test.mjs tests/web_ta
 ## Firmware build and checks
 
 The hardware build needs Linux x86-64 (WSL2 on Windows), Python with Pillow, the JieLi compiler and AC79 SDK.
+Use Node.js 24 LTS for the browser and protocol checks.
 Run `sh tools/get_toolchain.sh` and install SDK revision `AC79NN_SDK_V1.2.1_2023-12-13`
 at `~/fw-AC79_AIoT_SDK` (or set `AC79_SDK`). Install Pillow with `python3 -m pip install Pillow`.
 
@@ -145,7 +163,7 @@ intermediate WAV files live in a temporary directory. The old download scripts a
 | Instruments and samples | `firmware/src/mel.c`, `mel_instruments.h`, `tools/gen_tapes.py`, `tools/gen_meldream_tapes.py`, `firmware/gen/mel_tapes.h` |
 | Effects | `firmware/src/mel_fx.c`, parameters in `mel.c` |
 | Arpeggiator and sequencer | `firmware/src/mel_seq.c` |
-| Screen and sprites | `firmware/src/mel_ui.c`, `web/emu/tunnel.h`, `assets/sprites/`, `tools/gen_sprites.py` |
+| Screen and tunnels | `firmware/src/mel_ui.c`, `firmware/src/mel_tunnel.h` |
 | Builds and publication | `tools/build.py`, `tools/publish_web.py`, `.github/workflows/` |
 
 When adding sounds, check selection, layers, settings, flash and RAM; for effects, also measure audio processing time.

@@ -61,13 +61,15 @@ def main():
 
     inst.mkdir(parents=True, exist_ok=True)
     shutil.copytree(SRC / "web" / "site" / "style", site / "style", dirs_exist_ok=True)
+    shutil.copy2(SRC / "CHANGELOG.md", site / "changelog.md")
+    style_tag = hashlib.sha256((SRC / "web" / "site" / "style" / "mel.css").read_bytes()).hexdigest()[:10]
     for f in ("worklet.js", "mel.wasm", "mel-smk37.wasm", "tunnel-theme.css"):
         shutil.copy2(emu / f, site / f)
     shutil.copytree(emu / "img", site / "img", dirs_exist_ok=True)
     for f in ("index.html", "smk37.html"):
-        (site / f).write_text(head((emu / f).read_text(encoding="utf-8"), "style/mel.css"), encoding="utf-8")
+        (site / f).write_text(head((emu / f).read_text(encoding="utf-8"), f"style/mel.css?v={style_tag}"), encoding="utf-8")
     tag = hashlib.sha256(b"".join((a.install_from / f).read_bytes() for f in ("install.js", "fm1ota.js", "fm1pkg.js"))).hexdigest()[:10]
-    (inst / "index.html").write_text(head((a.install_from / "index.html").read_text(encoding="utf-8"), "../style/mel.css")
+    (inst / "index.html").write_text(head((a.install_from / "index.html").read_text(encoding="utf-8"), f"../style/mel.css?v={style_tag}")
                                      .replace('src="install.js"', f'src="install.js?v={tag}"'), encoding="utf-8")
     for f in ("install.js", "fm1ota.js", "fm1pkg.js"):   # (?v=: a browser's old copy of a module is never used with a new page)
         (inst / f).write_text(re.sub(r'from "\./(fm1\w+\.js)"', rf'from "./\1?v={tag}"', (a.install_from / f).read_text(encoding="utf-8")), encoding="utf-8")

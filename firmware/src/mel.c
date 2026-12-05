@@ -57,7 +57,6 @@ typedef struct {
                                                  * (0: it does not darken) */
 } mel_zone_t;
 #include "mel_tapes.h"
-#include "mel_sprites.h"
 #include "mel_fonts.h"
 #include "mel_instruments.h"
 

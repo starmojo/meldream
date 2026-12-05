@@ -22,6 +22,8 @@ with tempfile.TemporaryDirectory(prefix="meldream-publish-") as temp:
     for name in ("index.html", "smk37.html"):
         (emu / name).write_text('<head><link href="tunnel-theme.css"></head>ñ', encoding="utf-8")
     (root / "web/site/style").mkdir(parents=True)
+    (root / "web/site/style/mel.css").write_text("body { font-family: system-ui; }", encoding="utf-8")
+    (root / "CHANGELOG.md").write_text("# Changelog\n\n## 1.0.0\n", encoding="utf-8")
     installer = root / "web/install"
     installer.mkdir()
     (installer / "index.html").write_text('<head></head><script src="install.js"></script>ñ', encoding="utf-8")
@@ -42,6 +44,10 @@ with tempfile.TemporaryDirectory(prefix="meldream-publish-") as temp:
             patch.object(pub.fm1_install, "package_damage", return_value=None):
         pub.main()
         assert (site / "tunnel-theme.css").read_bytes() == (emu / "tunnel-theme.css").read_bytes()
+        assert (site / "changelog.md").read_bytes() == (root / "CHANGELOG.md").read_bytes()
+        style_tag = hashlib.sha256((root / "web/site/style/mel.css").read_bytes()).hexdigest()[:10]
+        for path in ("index.html", "smk37.html", "install/index.html"):
+            assert f"style/mel.css?v={style_tag}" in (site / path).read_text(encoding="utf-8")
         assert "ñ" in (site / "install/index.html").read_text(encoding="utf-8")
         assert "?v=" in (site / "install/install.js").read_text(encoding="utf-8")
         meta = json.loads((site / "install/meldream.json").read_text(encoding="utf-8"))

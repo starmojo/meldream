@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install Meldream</title>
-<meta name="description" content="Install Meldream, firmware for the M-VAVE FM-1 and SMK-37 that plays Mellotron M400S tape samples, over USB from the browser.">
+<meta name="description" content="Install Meldream, tape keyboard firmware for the M-VAVE FM-1 and SMK-37, over USB from the browser.">
 <link rel="icon" href="../img/icon.png">
 <meta property="og:title" content="Install Meldream on the M-VAVE FM-1 or SMK-37">
-<meta property="og:image" content="https://starmojo.github.io/meldream/img/og.png">
+<meta property="og:image" content="../img/meldream-tunnel.png">
 <meta name="twitter:card" content="summary_large_image">
 <script>   /* the language before anything is drawn: the one chosen, else the browser's (Spanish or English) */
 try {
@@ -95,13 +95,30 @@ html[data-board="fm1"] [data-board="smk37"], html[data-board="smk37"] [data-boar
     <button class="lang" id="lang" type="button"><span data-lang="en">Español</span><span data-lang="es">English</span></button>
   </div>
   <p><span data-lang="en">The first installation resets previous firmware settings and patterns.</span><span data-lang="es">La primera instalación restablece los ajustes y patrones del firmware anterior.</span></p>
-  <p class="muted" data-lang="en">Mellotron sounds on the FM-1 and SMK-37</p>
-  <p class="muted" data-lang="es">Sonidos de Mellotron en FM-1 y SMK-37</p>
+  <p class="muted" data-lang="en">A tape keyboard. Eight instruments. Your sound.</p>
+  <p class="muted" data-lang="es">Un teclado de cinta. Ocho instrumentos. Tu sonido.</p>
   <div class="shots">
-    <figure><img src="../img/choir.png" width="240" height="240" alt="PLAY, B CHOIR"></figure>
-    <figure><img src="../img/tape.png" width="240" height="240" alt="LOFI"></figure>
+    <figure>
+      <img src="../img/meldream-tunnel.png" width="240" height="240" alt="Meldream browser preview with the purple tunnel visualization">
+      <figcaption><span data-lang="en">Shared device and browser graphics since 1.0.1.</span><span data-lang="es">Gráficos compartidos en dispositivo y navegador desde 1.0.1.</span></figcaption>
+    </figure>
+    <p><span data-lang="en">Layer recorded instruments, shape the tape, and play with reverse, stutter and glitch.</span><span data-lang="es">Combina instrumentos grabados, transforma la cinta y toca con reverse, stutter y glitch.</span></p>
   </div>
   <p><a class="big" id="sim" href="../"><span data-lang="en">Web simulator</span><span data-lang="es">Simulador web</span></a></p>
+
+  <section id="changelog" aria-labelledby="h-changelog">
+    <h2 id="h-changelog">Changelog</h2>
+    <h3>1.0.1 <time datetime="2026-12-04">2026-12-04</time></h3>
+    <p><span data-lang="en">Fixed hardware graphics: the dark theme and animated tunnels now run on the keyboard too. Valid 1.0.0 settings and patterns are retained.</span><span data-lang="es">Gráficos corregidos: el tema oscuro y los túneles animados también funcionan en el teclado. Se conservan los ajustes y patrones válidos de 1.0.0.</span></p>
+    <h3>1.0.0 <time datetime="2026-12-04">2026-12-04</time></h3>
+    <p><span data-lang="en">First Meldream release for FM-1.</span><span data-lang="es">Primera versión de Meldream para FM-1.</span></p>
+    <ul>
+      <li><span data-lang="en">Eight sampled instruments with two layers, tape wear and effects.</span><span data-lang="es">Ocho instrumentos grabados con dos capas, desgaste de cinta y efectos.</span></li>
+      <li><span data-lang="en">Reverse, tremolo, stutter and glitch; arpeggiator and 16-step sequencer.</span><span data-lang="es">Reverse, tremolo, stutter y glitch; arpegiador y secuenciador de 16 pasos.</span></li>
+      <li><span data-lang="en">Browser emulator with tunnel visuals and a USB-MIDI installer.</span><span data-lang="es">Emulador con túneles e instalador USB-MIDI en el navegador.</span></li>
+    </ul>
+    <a href="../changelog.md"><span data-lang="en">Full release notes</span><span data-lang="es">Notas completas</span></a>
+  </section>
 
   <section aria-labelledby="h-board">
     <h2 id="h-board"><span class="n">1</span><span data-lang="en">Your keyboard</span><span data-lang="es">Tu teclado</span></h2>

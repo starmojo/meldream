@@ -1,14 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MEL's screen: an M400 (the white lacquered body, the brushed aluminium plate, black knobs, the brown oxide of
- * the tapes) played back from an old tape (scanlines; the picture sways with the wow, tears on a dropout, gets
- * grainy with AGE; SETUP > LOOK turns that off). Included by mel.c; main loop only.
- *
- *   0 ..  23   the body's top: the reel (turning while tapes run), the section and its page, the lamps that are on
- *  24 .. 147   the stage: what the page is about, drawn and moving with the sound
- * 148 .. 179   the keyboard: the keys lit while they sound (with LENGTH 8 S, draining as their tapes run out)
- * 180 .. 239   the plate: the four knobs' names, their values and where they stand */
+/* Meldream's shared device and emulator screen; main loop only.
+ *   0 ..  23   header, section and active indicators
+ *  24 .. 147   animated stage; tunnels on PLAY and LAYER
+ * 148 .. 179   keyboard and remaining tape
+ * 180 .. 239   four controls and their values */
 
-#ifdef DINGHY_WEB
 #define C_BODY RGB(8, 7, 18)
 #define C_BODY2 RGB(16, 13, 30)
 #define C_INK RGB(222, 216, 236)
@@ -18,25 +14,10 @@
 #define C_KEY RGB(30, 26, 43)
 #define C_SKIRT RGB(48, 40, 65)
 #define C_OXIDE RGB(62, 44, 75)
-#define C_OXIDE2 RGB(118, 167, 193)
+#define C_OXIDE2 c_pal[2]
 #define C_FRAME C_BODY
-#define C_LAMP RGB(136, 179, 209)
-#define C_LAMPT RGB(171, 137, 204)
-#else
-#define C_BODY RGB(238, 233, 220)               /* white lacquer */
-#define C_BODY2 RGB(222, 214, 196)              /* its shade */
-#define C_INK RGB(38, 34, 30)                   /* print on the body and the plate */
-#define C_INK2 RGB(100, 92, 82)
-#define C_ALU RGB(186, 188, 190)
-#define C_KNOB RGB(26, 26, 28)
-#define C_KEY C_BODY
-#define C_SKIRT RGB(150, 152, 156)
-#define C_OXIDE RGB(92, 54, 30)                 /* tape at rest */
-#define C_OXIDE2 c_pal[2]                       /* what runs (waves, MIX, levels): COLOUR's, light */
-#define C_FRAME RGB(34, 30, 28)
-#define C_LAMP c_pal[0]                         /* the lamps, what is lit: SETUP > SOUNDS: COLOUR's */
-#define C_LAMPT c_pal[1]                        /* its print on the body (darker: to be read) */
-#endif
+#define C_LAMP mix565(c_pal[0], C_INK, 8u)
+#define C_LAMPT mix565(c_pal[1], C_INK, 6u)
 #define C_RED RGB(220, 44, 34)
 #define C_GREEN RGB(70, 170, 90)
 #define STAGE_Y 24
@@ -136,159 +117,12 @@ static int32_t cs(uint32_t ph, int32_t amp) { return (sine(ph + 0x40000000u) * a
 #define MS_PH(ms, hz10) ((uint32_t)(ms) * (uint32_t)((hz10) * 429497u))   /* ms -> phase of hz10 / 10 Hz */
 static int32_t pos256(uint32_t pid) { return (PV(pid) - PINFO[pid][0]) * 256 / (PINFO[pid][1] - PINFO[pid][0]); }
 
-/* ---- the instruments, OP-1 style: flat shapes, a few colours, moving with the sound.
- * cx, cy the centre, s the size in 1/256, t milliseconds, lv how much it sounds (0..256) */
-#define S(v) ((int32_t)(v) * s >> 8)
-
-static void spr_fiddle(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv, int big, uint16_t wood)
-{
-    uint16_t dark = RGB(48, 26, 14), str = RGB(232, 222, 196);
-    int32_t bow = sn(MS_PH(t, big ? 9 : 13), S(big ? 16 : 13)) * lv >> 8, by = big ? S(20) : S(10);
-    if (big)                                    /* the cello's endpin, on the floor */
-        thick(cx, cy + S(30), cx, cy + S(42), 2, RGB(140, 140, 146));
-    cv_rect(cx - S(3), cy - S(big ? 58 : 50), S(6) + 1, S(big ? 46 : 40), dark);   /* the neck */
-    disc(cx, cy - S(big ? 60 : 52), S(5), dark);                                    /* the scroll */
-    ellipse(cx, cy - S(10), S(big ? 17 : 13), S(big ? 15 : 11), wood);              /* upper bout */
-    ellipse(cx, cy + S(12), S(big ? 21 : 16), S(big ? 19 : 14), wood);              /* lower bout */
-    ellipse(cx - S(big ? 20 : 15), cy + S(1), S(4), S(5), C_BODY);                 /* the waist */
-    ellipse(cx + S(big ? 20 : 15), cy + S(1), S(4), S(5), C_BODY);
-    cv_rect(cx - S(2), cy - S(26), S(4) + 1, S(30), dark);                          /* fingerboard */
-    cv_rect(cx - S(8), cy + S(2), 2, S(10), dark);                                  /* f-holes */
-    cv_rect(cx + S(7), cy + S(2), 2, S(10), dark);
-    cv_rect(cx - S(4), cy + S(18), S(8) + 1, S(10), dark);                          /* tailpiece */
-    cv_line(cx - 1, cy - S(big ? 56 : 48), cx - 1, cy + S(18), str);                /* strings */
-    cv_line(cx + 1, cy - S(big ? 56 : 48), cx + 1, cy + S(18), str);
-    thick(cx - S(38) + bow, cy + by - S(6), cx + S(38) + bow, cy + by + S(2), 2, RGB(90, 50, 24));   /* the bow */
-    cv_line(cx - S(36) + bow, cy + by - S(3), cx + S(36) + bow, cy + by + S(5), RGB(250, 246, 232));
-    if (lv > 24) {                              /* the sound coming off it */
-        int32_t k, r = S(26) + (int32_t)((t / 8u) % 12u);
-        for (k = 0; k < 3; k++) {
-            int32_t q = r + k * 6;
-            cv_pset(cx + q, cy - S(16) - k * 3, wood);
-            cv_pset(cx + q + 1, cy - S(16) - k * 3 - 1, wood);
-            cv_pset(cx - q, cy - S(16) - k * 3, wood);
-            cv_pset(cx - q - 1, cy - S(16) - k * 3 - 1, wood);
-        }
-    }
-}
-static void spr_violins(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* the MkII's three violins */
-{
-    spr_fiddle(cx - S(30), cy - S(6), S(170), t + 300u, lv, 0, RGB(176, 94, 40));
-    spr_fiddle(cx + S(30), cy - S(6), S(170), t + 700u, lv, 0, RGB(176, 94, 40));
-    spr_fiddle(cx, cy + S(4), S(220), t, lv, 0, RGB(214, 120, 46));
-}
-static void spr_unpack(const sprite_t *sp, uint32_t f, uint8_t *px)   /* (a delta frame: only where it is not
-                                                                     * the first; 255, as the first there) */
-{
-    const uint8_t *r = sp->frame[f];
-    uint32_t i = 0, n, v, end = (uint32_t)sp->w * sp->h;
-    if (sp->delta >> f & 1u) spr_unpack(sp, 0u, px);
-    while (i < end) {
-        if (*r >> 4) n = *r >> 4, v = *r++ & 15u;   /* a short run of part 0 */
-        else n = r[1], v = r[2], r += 3;
-        if (v == 255u) i += n;
-        else
-            while (n--) px[i++] = (uint8_t)v;
-    }
-}
-static const uint8_t *spr_frame(const sprite_t *sp, uint32_t f)   /* a frame unpacked (the last one kept) */
-{
-    static uint8_t px[SPR_MAXPX] __attribute__((section(".pool")));
-    static const sprite_t *had;
-    static uint32_t had_f;
-    if (had != sp || had_f != f) {
-        spr_unpack(sp, f, px);
-        had = sp;
-        had_f = f;
-    }
-    return px;
-}
-static void spr_draw(const sprite_t *sp, const uint8_t *px, int32_t cx, int32_t cy, int32_t s, uint32_t parts)
-{                                               /* unpacked pixels of a sprite, its loose parts up to parts */
-    int32_t w = sp->w * s >> 8, h = sp->h * s >> 8, x0 = cx - w / 2, y0 = cy - h / 2, dx, dy;
-    for (dy = 0; dy < h; dy++) {
-        int32_t sy0 = dy * sp->h / h, sy1 = (dy + 1) * sp->h / h;
-        if (sy1 <= sy0) sy1 = sy0 + 1;
-        for (dx = 0; dx < w; dx++) {
-            int32_t sx0 = dx * sp->w / w, sx1 = (dx + 1) * sp->w / w, sx, sy;
-            uint32_t c = 0;
-            if (sx1 <= sx0) sx1 = sx0 + 1;
-            for (sy = sy0; sy < sy1 && c != 1u; sy++)   /* shrunk: the outline (colour 1) wins, it stays whole */
-                for (sx = sx0; sx < sx1 && c != 1u; sx++) {
-                    uint32_t v = px[sy * sp->w + sx];
-                    if ((v & 15u) && (v >> 4) <= parts && (!c || (v & 15u) == 1u)) c = v & 15u;
-                }
-            if (c) cv_pset(x0 + dx, y0 + dy, sp->pal[c]);
-        }
-    }
-}
-static void spr_pix(const sprite_t *sp, uint32_t f, int32_t cx, int32_t cy, int32_t s, uint32_t parts)   /* a drawn
-                                                       * sprite (mel_sprites.h): frame f, its loose parts up to parts */
-{
-    spr_draw(sp, spr_frame(sp, f), cx, cy, s, parts);
-}
-static void spr_choir(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a mouse, a magpie and a fox
-                                                                                     * (drawn), their AAAAA coming */
-{
-    uint32_t ph = t % 800u;                     /* three frames, round and round: the dots, the small As, all (held) */
-    if (!lv) spr_pix(&SPR_CHOIR, 0, cx, cy, s, 0);   /* silent: mouths shut, no AAAAA */
-    else spr_pix(&SPR_CHOIR, 1, cx, cy, s, ph < 200u ? 4u : ph < 400u ? 7u : 10u);
-}
-static void spr_note(const sprite_t *sp, int32_t cx, int32_t cy, int32_t s, int32_t nx, int32_t ny)   /* a quaver
-                                                       * in a sprite's pixels (nx, ny its top left), its outline colour */
-{
-    static const uint8_t Q[9] = {0x08, 0x0C, 0x0A, 0x09, 0x08, 0x18, 0x38, 0x38, 0x10};   /* 6 wide, bit 5 left */
-    int32_t x0 = cx - (sp->w * s >> 8) / 2, y0 = cy - (sp->h * s >> 8) / 2, i, j;
-    for (j = 0; j < 9; j++)
-        for (i = 0; i < 6; i++)
-            if (Q[j] >> (5 - i) & 1u) {
-                int32_t x = (nx + i) * s >> 8, y = (ny + j) * s >> 8;
-                int32_t w = ((nx + i + 1) * s >> 8) - x, h = ((ny + j + 1) * s >> 8) - y;
-                cv_rect(x0 + x, y0 + y, w > 0 ? w : 1, h > 0 ? h : 1, sp->pal[1]);
-            }
-}
-static void spr_flute(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a blackbird with a flute (drawn),
-                                                                                     * notes coming off its end */
-{
-    static const int8_t NOTES[2][3][2] = {{{12, 22}, {24, 10}, {-99, 0}}, {{4, 26}, {16, 14}, {28, 2}}};
-    uint32_t ph = t % 750u, k, f = !lv ? 0u : ph >= 500u ? 2u : 1u;   /* frame 1, notes; frame 1, other notes; frame 2 */
-    spr_pix(&SPR_FLUTE, f, cx, cy, s, 15);    /* (frame 0: silent) */
-    if (f == 1u)
-        for (k = 0; k < 3u; k++)
-            if (NOTES[ph / 250u][k][0] > -99)
-                spr_note(&SPR_FLUTE, cx, cy, s, NOTES[ph / 250u][k][0], NOTES[ph / 250u][k][1]);
-}
-static void spr_cello(int32_t cx, int32_t cy, int32_t s, uint32_t t, int32_t lv)   /* a raccoon at the cello
-                                                                                     * (drawn), bowing */
-{
-    spr_pix(&SPR_CELLO, lv ? 1u + t / 250u % 3u : 0u, cx, cy, s, 15);   /* (silent: the bow up; 250 ms a frame) */
-}
-#undef S
-static void spr_sound(uint32_t sound, int32_t cx, int32_t cy, int32_t sc, uint32_t t, int32_t lv)
-{
-    uint32_t family = sound_family(sound);
-    if (family == 0u) spr_flute(cx, cy, sc, t, lv);
-    else if (family == 1u) spr_choir(cx, cy, sc, t, lv);
-    else if (family == 2u) spr_cello(cx, cy, sc, t, lv);
-    else if (family == 6u) spr_violins(cx, cy + 10, 230 * sc >> 8, t, lv);
-    else spr_pix(&SPR_TAPE, lv ? 2u + t / 400u % 6u : 0u, cx, cy, sc, 0);
-}
-
 /* ---- the body's top */
 static int32_t ui_lv;                           /* how much sounds, 0..256, smoothed */
 static int32_t spr_lv(void)                     /* for the drawings: ui_lv, or the ARP has notes (they go on playing
                                                  * through its gaps) */
 {
     return ui_lv ? ui_lv : arp_on && arp_n ? 1 : 0;
-}
-static uint32_t spr_t(void)                     /* the drawings' clock, ms: it runs with the motor (HALF SPEED: half as
-                                                 * fast, slowing down and speeding up with the tapes) */
-{
-    static uint32_t t_last, acc;                /* acc: ms, Q8 */
-    uint32_t dt = fm1_ms - t_last;
-    t_last = fm1_ms;
-    acc += dt * (uint32_t)(256 + motor16 * 128 / 19200);
-    return acc >> 8;
 }
 static void lamp(int32_t *x, int32_t lim, const char *s, uint16_t c, int on)   /* (only the lamps that are on, and
                                                  * that fit right of lim: the section's name and page stay whole) */
@@ -297,11 +131,7 @@ static void lamp(int32_t *x, int32_t lim, const char *s, uint16_t c, int on)   /
     if (!on || *x - w < lim) return;
     *x -= w;
     rrect(*x, 4, w, 16, 4, c);
-#ifdef DINGHY_WEB
     tx(*x + 3, 4, &F16, s, C_BODY);
-#else
-    tx(*x + 3, 4, &F16, s, RGB(255, 252, 244));
-#endif
     *x -= 3;
 }
 static int32_t battery(void)                    /* at the right end (bat_lvl): its left edge */
@@ -325,13 +155,9 @@ static void draw_header(int sounding)
     uint32_t g = PG_GROUP[page], k;
     int32_t x, xe;
     static uint32_t a, t0;                      /* the reel turns while tapes run */
-#ifdef DINGHY_WEB
     static int was_sounding;
     a += (uint32_t)(was_sounding ? 75 : 0) * (fm1_ms - t0) * 0x2000u;
     was_sounding = sounding;
-#else
-    a += (uint32_t)(sounding ? 600 : 0) * (fm1_ms - t0) * 0x2000u;
-#endif
     t0 = fm1_ms;
     cv_begin(240, 24, C_BODY);
     disc(12, 12, 9, C_SKIRT);                   /* the reel */
@@ -378,64 +204,6 @@ static void draw_header(int sounding)
 }
 
 /* ---- the stages */
-static uint32_t sel_angle(uint32_t k)          /* the track selector's positions, spread from -90 to +90 degrees */
-{
-    return (uint32_t)((int32_t)0xC0000000u + (int32_t)(sound_family(k) * (0x80000000u / (NINSTRUMENTS - 1u))));
-}
-static void stage_play(void)                    /* the sound (and the layer), the track selector */
-{
-    uint32_t snd = (uint32_t)PV(P_SOUND), ly = (uint32_t)PV(P_BSND), k, t = spr_lv() ? spr_t() : 0u;
-    if (ly) {                                   /* (two fit beside the selector at their size; one, half as big again) */
-        spr_sound(snd, 104, 50, 256, t, spr_lv());
-        spr_sound(ly - 1u, 192, 50, 256, t + 400u, spr_lv());
-        tx_c(44, 100, &F16, INST_NAME[sound_family(ly - 1u)], C_LAMPT);
-    } else
-        spr_sound(snd, 150, 54, 384, t, spr_lv());
-    tx_c(44, 86, &F16, INST_NAME[sound_family(snd)], C_INK);
-    if (INST_COUNT[sound_family(snd)] > 1u)
-        tx_c(44, 106, &F16, INST_VARIANT[snd], C_INK2);
-    for (k = 0; k < NINSTRUMENTS; k++) {
-        uint32_t ph = sel_angle(INST_FIRST[k]);
-        thick(34 + sn(ph, 23), 44 - cs(ph, 23), 34 + sn(ph, 28), 44 - cs(ph, 28), 2,
-              k == sound_family(snd) ? C_INK : ly && k == sound_family(ly - 1u) ? C_LAMPT : C_INK2);
-    }
-    disc(34, 52, 14, C_SKIRT);
-    disc(34, 52, 11, C_KNOB);
-    if (ly) {
-        uint32_t ph = sel_angle(ly - 1u);
-        thick(34 + sn(ph, 3), 52 - cs(ph, 3), 34 + sn(ph, 10), 52 - cs(ph, 10), 2, C_LAMP);
-    }
-    {
-        uint32_t ph = sel_angle(snd);
-        thick(34 + sn(ph, 3), 52 - cs(ph, 3), 34 + sn(ph, 10), 52 - cs(ph, 10), 2, RGB(244, 244, 240));
-    }
-    tx_c(34, 68, &F16, "TRACK", C_INK2);
-}
-
-static void stage_layer(void)                   /* LAYER: the sound and the layer, the MIX between them */
-{
-    uint32_t snd = (uint32_t)PV(P_SOUND), ly = (uint32_t)PV(P_BSND), t = spr_lv() ? spr_t() : 0u;
-    int32_t mix = PV(P_BMIX), x, sa = ly ? 192 + (128 * p_ga >> 15) : 320, sb = 192 + (128 * p_gb >> 15);
-    /* (as big as each is in the MIX, standing on the names: whole, a quarter bigger, .. three quarters of that;
-     * the one not heard, still) */
-    spr_sound(snd, 62, 88 - (80 * sa >> 8) / 2, sa, t, ly && !p_ga ? 0 : spr_lv());
-    tx_c(62, 86, &F16, MEL_SET_NAME[snd], C_INK);
-    if (ly) {
-        spr_sound(ly - 1u, 178, 88 - (80 * sb >> 8) / 2, sb, t + 400u, p_gb ? spr_lv() : 0);
-        tx_c(178, 86, &F16, MEL_SET_NAME[ly - 1u], C_LAMPT);
-    } else {
-        rrect(140, 10, 76, 50, 6, C_BODY2);
-        tx_c(178, 25, &F20, "OFF", C_INK2);
-    }
-    tx(8, 100, &F16, "A", C_INK);               /* the MIX: A .. B */
-    tx(224, 100, &F16, "B", ly ? C_LAMPT : C_INK2);
-    rrect(24, 104, 192, 8, 4, C_BODY2);
-    x = 24 + mix * 184 / 100;
-    if (ly)                                     /* (the colour as far as B is in, from A) */
-        rrect(24, 104, x - 24 + 8, 8, 4, C_OXIDE2);
-    disc(x + 4, 108, 6, ly ? C_INK : C_INK2);
-}
-
 static void stage_tape(void)                    /* reference and processed model: each knob changes the waveform */
 {
     int32_t x, py = 44, pr = 44;
@@ -755,16 +523,12 @@ static void tape_look(uint32_t h)   /* (the wow sways it slowly, the flutter sha
     }
 }
 
-#ifdef DINGHY_WEB
-#include "../../web/emu/tunnel.h"
-#endif
+#include "mel_tunnel.h"
 
 static int32_t lv_drawn;                        /* the stage as it was drawn: sounding or not */
 static int stage_moves(void)                    /* does the stage need drawing again (~20 fps)? */
 {
-#ifdef DINGHY_WEB
     if (page == PG_PLAY || page == PG_LAYER) return 1;
-#endif
     if (spr_lv() || lv_drawn) return 1;
     switch (page) {
     case PG_VIB: return 1;
@@ -776,17 +540,15 @@ static int stage_moves(void)                    /* does the stage need drawing a
 }
 static void draw_stage(void)
 {
-    static void (*const STAGE[NPG])(void) = {stage_play, stage_layer, stage_tape, stage_wear, stage_eq, stage_vib, stage_echo,
+    static void (*const STAGE[NPG])(void) = {stage_tunnel, stage_tunnel, stage_tape, stage_wear, stage_eq, stage_vib, stage_echo,
                                              stage_verb, stage_setup, stage_sounds, stage_lights, stage_arp, stage_seq, stage_perf};
     cv_begin(240, STAGE_H, C_BODY);
-#ifdef DINGHY_WEB
     if (page == PG_PLAY || page == PG_LAYER) {
         stage_tunnel();
         cv_blit(0, STAGE_Y);
         lv_drawn = spr_lv();
         return;
     }
-#endif
     cv_oy = (STAGE_H - 108) / 2;
     STAGE[page]();
     if (PG_GROUP[page] == G_FX && by_fx) {
@@ -837,11 +599,7 @@ static void draw_tapes(uint32_t base, int force)
             cv_rect(x + 2, 14, UI_BW - 4, 2, lit[k] ? C_OXIDE2 : RGB(70, 70, 76));   /* (its front edge, caught by light) */
         }
     cv_rect(0, 0, 240, 2, C_FRAME);             /* the felt */
-#ifdef DINGHY_WEB
     cv_rect(0, 1, 240, 1, C_BODY2);
-#else
-    cv_rect(0, 1, 240, 1, RGB(120, 30, 34));
-#endif
     cv_blit(0, TAPES_Y);
 }
 
@@ -881,7 +639,6 @@ static void draw_plate(void)                    /* the aluminium plate: the knob
                                                  * window in four, each a value and where it stands */
 {
     uint32_t k;
-#ifdef DINGHY_WEB
     cv_begin(240, 60, C_BODY);
     for (k = 0; k < 4u; k++) {
         const ctl_t *c = &CTL[page][k];
@@ -895,31 +652,6 @@ static void draw_plate(void)                    /* the aluminium plate: the knob
         plate_val(cx, 22, v, C_INK);
         plate_bar(cx, 53, c->pid, c->pid == P_STEP ? (int32_t)seq_cur * 256 / 15 : pos256(c->pid),
                   C_SKIRT, lit ? C_LAMP : C_LAMPT);
-    }
-    cv_blit(0, PLATE_Y);
-    return;
-#endif
-    cv_begin(240, 60, RGB(212, 213, 214));
-    cv_rect(0, 0, 240, 1, C_WHITE);
-    rrect(2, 20, 236, 38, 4, C_INK);            /* the window */
-    for (k = 0; k < 4u; k++) {
-        const ctl_t *c = &CTL[page][k];
-        char v[16];
-        int32_t cx = 30 + (int32_t)k * 60;
-        int lit = touched == k;
-        if (k) cv_rect(cx - 30, 23, 1, 32, RGB(90, 84, 76));   /* the dividers */
-        if (!c->name) continue;                 /* (no knob there) */
-        fmt_val(c, PV(c->pid), v);
-        tx_c(cx, 3, &F16, c->name, C_INK);      /* the name, printed black on the plate */
-        if (lit) {                              /* the knob just turned: its quarter lit (round only at the ends) */
-            int32_t x0 = k ? cx - 29 : 2, x1 = k < 3u ? cx + 30 : 238;
-            rrect(x0, 20, x1 - x0, 38, 4, C_LAMP);
-            if (k) cv_rect(x0, 20, 4, 38, C_LAMP);
-            if (k < 3u) cv_rect(x1 - 4, 20, 4, 38, C_LAMP);
-        }
-        plate_val(cx, 21, v, C_BODY);
-        plate_bar(cx, 51, c->pid, c->pid == P_STEP ? (int32_t)seq_cur * 256 / 15 : pos256(c->pid),
-                  lit ? C_LAMPT : RGB(84, 78, 72), lit ? C_INK : C_BODY);
     }
     cv_blit(0, PLATE_Y);
 }

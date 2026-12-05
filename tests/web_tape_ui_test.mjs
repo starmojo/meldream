@@ -12,7 +12,6 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
   const { instance: { exports: initial } } = await WebAssembly.instantiate(wasm, {});
   initial.web_boot(); initial.web_enc(board ? 1 : 0, 1); advance(initial, 3000);
   const seed = new Uint8Array(initial.memory.buffer, initial.web_settings(), initial.web_settings_len()).slice();
-  const lampt = ((171 >> 3) << 11) | ((137 >> 2) << 5) | (204 >> 3);
   const skirt = ((48 >> 3) << 11) | ((40 >> 2) << 5) | (65 >> 3);
   for (const length of [0, 1]) {
     const { instance: { exports: ex } } = await WebAssembly.instantiate(wasm, {});
@@ -23,6 +22,7 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     new Uint8Array(ex.memory.buffer, ex.web_settings(), settings.length).set(settings);
     ex.web_settings_set_len(settings.length); ex.web_boot(); advance(ex, 200);
     const screen = () => new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 240);
+    const lampt = screen()[48 * 240 + 5]; // active instrument marker uses the selected COLOUR
     const reel = () => screen().slice(240 * 3, 240 * 22).filter((_, i) => i % 240 >= 3 && i % 240 < 22);
     const bar = () => screen().slice(240 * 58 + 17, 240 * 58 + 57);
     const remaining = () => bar().filter(c => c === lampt).length;

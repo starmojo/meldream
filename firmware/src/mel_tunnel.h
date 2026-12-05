@@ -1,5 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Emulator preview: each instrument has a contour, with a shared muted palette and soft light. */
+/* Shared device/emulator tunnels: fixed-point geometry, main loop only. */
+static void tunnel_stroke(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t width, uint16_t colour)
+{
+    int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1;
+    int32_t dy = y1 > y0 ? y1 - y0 : y0 - y1, offset;
+    /* Parallel strokes avoid the old width-squared work for each glow segment. */
+    for (offset = -width / 2; offset <= width / 2; offset++) {
+        if (dx >= dy) cv_line(x0, y0 + offset, x1, y1 + offset, colour);
+        else cv_line(x0 + offset, y0, x1 + offset, y1, colour);
+    }
+}
+
 static void tunnel_point(uint32_t family, uint32_t point, int32_t *x, int32_t *y)
 {
     uint32_t phase = point * (0xFFFFFFFFu / 36u);
@@ -52,8 +63,8 @@ static void stage_tunnel(void)
         {{163, 177, 161}, {125, 164, 180}},   /* strings */
         {{145, 136, 184}, {121, 171, 166}},   /* vibes */
     };
-    static const int32_t TWIST[NINSTRUMENTS] = {0, 0, 0x00800000, 0x05500000, 0x01200000, 0, -0x02800000, 0x02000000};
-    static const int32_t TILT[NINSTRUMENTS] = {0, 0, 0x02000000, 0x14000000, 0x03000000, 0, 0x10000000, 0x06000000};
+    static const int32_t TWIST[NINSTRUMENTS] = {0, 0, 0x00800000, 0x05500000, 0x01200000, 0, -0x02800000, (1 << 25)};
+    static const int32_t TILT[NINSTRUMENTS] = {0, 0, (1 << 25), 0x14000000, 0x03000000, 0, 0x10000000, 0x06000000};
     static int32_t pigment[2][3];
     static int32_t contour[36][2], twist, tilt, opening, centre_x = 120 * 256;
     static uint32_t started;
@@ -155,7 +166,7 @@ static void stage_tunnel(void)
                 int32_t x0 = px[i][j], y0 = py[i][j], x1 = px[i][next], y1 = py[i][next];
                 if ((x0 < -width && x1 < -width) || (x0 > 240 + width && x1 > 240 + width)
                     || (y0 < -width && y1 < -width) || (y0 > STAGE_H + width && y1 > STAGE_H + width)) continue;
-                thick(x0, y0, x1, y1, width, segment_colour);
+                tunnel_stroke(x0, y0, x1, y1, width, segment_colour);
             }
         }
     }

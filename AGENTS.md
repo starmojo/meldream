@@ -21,6 +21,7 @@
 - Search paths and headings before loading whole documents. Follow references when needed and avoid repeatedly reading unchanged material.
 - Specifications describe intended behavior, interfaces, constraints and useful reasons for decisions. Code shows implementation; tests provide evidence. Investigate conflicts rather than changing requirements to justify code.
 - Read `README.md` for setup and usage. Keep project knowledge in `specs/`, not in these universal instructions.
+- Update Changelog.
 
 ## Verification and documentation
 

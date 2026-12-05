@@ -24,13 +24,15 @@ for (const [board, path] of ["build/emu/mel.wasm", "build/emu/mel-smk37.wasm"].e
     const header = new Uint16Array(ex.memory.buffer, ex.web_screen(), 240 * 23);
     assert.ok(!header.includes(rgb565(220, 44, 34)), "instrument and variant selection must not show red header notifications");
   };
+  let selectedColour;
   const navigationSelection = selected => {
     for (let family = 0; family < 8; family++) {
       assert.equal(screenPixel(5, 24 + 24 + family * 8), family === selected
-        ? rgb565(171, 137, 204) : rgb565(48, 40, 65), "the instrument index must follow PRESETS/HOME");
+        ? selectedColour : rgb565(48, 40, 65), "the instrument index must follow PRESETS/HOME");
     }
   };
   advance(200);
+  selectedColour = screenPixel(5, 48);
   const still = art();
   advance(1200);
   ex.web_enc(board ? 2 : 1, 1); advance(100); // FLUTE has only one variant
